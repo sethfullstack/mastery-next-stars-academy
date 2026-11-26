@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # MASTERY — Next Stars Academy
 
 A production-minded starter for the MASTERY learner and academy platform. It uses Next.js App Router and TypeScript with Supabase Auth, PostgreSQL and private Storage. There is no local-file or in-memory database.
@@ -111,3 +112,6 @@ This is a structured starter, not a claim of completed security certification or
 ## Current scope notes
 
 The application foundation covers the core learner lifecycle and assessment loop. A full academy operations product will still need production-specific policy decisions and additional features such as advanced question-bank search, richer item analysis and cohort reporting, bulk import/export, guardian accounts, staff management UI, richer accommodations, payment integration, and video hosting/provider integration. Package tier is stored on each learner record; the exact subject entitlement rules (especially the Extended package's optional subject) still need to be confirmed and enforced before commercial rollout. The memo-video field currently stores an HTTPS URL rather than accepting large video uploads directly.
+=======
+# mastery-next-stars-academy
+>>>>>>> a7ea1fa79cc90ad802dbb1f2eeee0feb521249e9
