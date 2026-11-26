@@ -56,7 +56,7 @@ export default async function MarkingDetailPage({ params }: { params: Promise<{ 
     return { ...file, url: data?.signedUrl ?? null };
   }));
   const questionsWithMedia = await Promise.all(questions.map(async (question) => {
-    const media = await Promise.all((question.media_paths ?? []).map(async (path) => {
+    const media = await Promise.all((question.media_paths ?? []).map(async (path: string) => {
       const { data } = await supabase.storage.from("assessment-assets").createSignedUrl(path, 600);
       return data?.signedUrl ?? null;
     }));
@@ -92,7 +92,7 @@ export default async function MarkingDetailPage({ params }: { params: Promise<{ 
               <div className="marking-prompt">{question.prompt}</div>
               {question.signedMedia.length ? <div className="marking-prompt-media">{question.signedMedia.map((url) => <a href={url} target="_blank" rel="noreferrer" key={url}><ImageIcon size={14} /> Open prompt attachment</a>)}</div> : null}
               <div className="learner-answer-block"><small>LEARNER RESPONSE</small><pre>{answerText(response?.answer, questionOptions)}</pre></div>
-              {question.kind === "single_choice" || question.kind === "multiple_choice" || question.kind === "ordering" ? <div className="marking-option-list"><small>OPTIONS</small>{questionOptions.map((option) => <div key={option.id}>{option.option_text}{key?.correct_option_ids?.includes(option.id) ? <b>Correct answer</b> : null}</div>)}{question.kind === "ordering" && key?.correct_order?.length ? <p className="muted">Correct order: {key.correct_order.map((id) => questionOptions.find((option) => option.id === id)?.option_text ?? id).join(" → ")}</p> : null}</div> : null}
+              {question.kind === "single_choice" || question.kind === "multiple_choice" || question.kind === "ordering" ? <div className="marking-option-list"><small>OPTIONS</small>{questionOptions.map((option) => <div key={option.id}>{option.option_text}{key?.correct_option_ids?.includes(option.id) ? <b>Correct answer</b> : null}</div>)}{question.kind === "ordering" && key?.correct_order?.length ? <p className="muted">Correct order: {key.correct_order.map((id: string) => questionOptions.find((option) => option.id === id)?.option_text ?? id).join(" → ")}</p> : null}</div> : null}
               {questionFiles.length ? <div className="marking-files"><small>UPLOADED WORKING</small>{questionFiles.map((file) => <div key={file.id}><FileText size={15} /><span>{file.original_filename}<small>{Math.round(file.size_bytes / 1024)} KB</small></span>{file.url ? <a href={file.url} target="_blank" rel="noreferrer">Open file</a> : <span>Link unavailable</span>}</div>)}</div> : null}
               <details className="marking-memo"><summary>View memo and marking guidance</summary><div><small>EXPECTED ANSWER</small><p>{key?.expected_answer || "No model answer supplied."}</p><small>RUBRIC</small><p>{key?.rubric ? JSON.stringify(key.rubric, null, 2) : "No rubric supplied."}</p><small>EXPLANATION</small><p>{key?.explanation || "No explanation supplied."}</p></div></details>
             </article>;
