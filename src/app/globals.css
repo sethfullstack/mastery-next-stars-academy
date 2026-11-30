@@ -868,3 +868,385 @@ button:disabled { cursor: not-allowed; opacity: .7; }
   }
 }
 
+
+/* =========================================
+   MASTERY — PDF-FIRST ASSESSMENTS
+   NEXT STARS ACADEMY
+========================================= */
+
+.notice-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 13px;
+  border: 1px solid #dcebf2;
+  border-radius: 8px;
+  color: #315d78;
+  background: #f2f8fb;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.notice-info svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.pdf-assessment-meta {
+  display: flex;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+.pdf-assessment-meta > span {
+  min-width: 116px;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 15px;
+  border: 1px solid #e7e9eb;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.pdf-assessment-meta strong {
+  color: var(--navy);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-assessment-meta small {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+
+.pdf-instructions-card {
+  padding: 17px 20px;
+  margin-bottom: 18px;
+  background: #fffdfa;
+}
+
+.pdf-instructions-card p:last-child {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+.pdf-assessment-grid,
+.pdf-marking-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(330px, .75fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.pdf-paper-panel,
+.pdf-upload-panel,
+.pdf-review-card {
+  padding: 19px;
+}
+
+.pdf-paper-panel .panel-heading,
+.pdf-review-card .panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.pdf-paper-panel .panel-heading h2,
+.pdf-review-card .panel-heading h2,
+.pdf-upload-panel .panel-heading h2 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 16px;
+  letter-spacing: -.02em;
+}
+
+.assessment-paper-viewer {
+  display: block;
+  width: 100%;
+  height: min(78vh, 980px);
+  min-height: 620px;
+  border: 1px solid #e7e9eb;
+  border-radius: 8px;
+  background: #f2f3f4;
+}
+
+.pdf-viewer-caption {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.pdf-answer-column,
+.pdf-marking-documents {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  min-width: 0;
+}
+
+.pdf-upload-panel > .muted {
+  margin: 0 0 15px;
+  font-size: 11px;
+}
+
+.pdf-answer-dropzone {
+  min-height: 152px;
+}
+
+.pdf-answer-dropzone.is-disabled {
+  opacity: .55;
+  pointer-events: none;
+}
+
+.pdf-uploaded-files {
+  margin-top: 17px;
+}
+
+.pdf-uploaded-files-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 9px;
+}
+
+.pdf-uploaded-files-heading strong {
+  color: var(--navy);
+  font-size: 11px;
+}
+
+.pdf-uploaded-files-heading small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.pdf-uploaded-file,
+.pdf-answer-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 0;
+  border-top: 1px solid #edf0f2;
+}
+
+.pdf-uploaded-file-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.pdf-uploaded-file-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pdf-uploaded-file-name strong {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 10px;
+}
+
+.pdf-uploaded-file-name small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.pdf-upload-success-icon {
+  flex: 0 0 auto;
+  color: var(--success);
+}
+
+.pdf-no-files {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 15px;
+  padding: 11px;
+  border-radius: 8px;
+  color: #89652a;
+  background: #fbf6eb;
+  font-size: 10px;
+}
+
+.pdf-no-files svg {
+  flex: 0 0 auto;
+}
+
+.pdf-submit-footer {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid #edf0f2;
+}
+
+.pdf-submit-footer > p {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.pdf-submit-footer > p svg {
+  flex: 0 0 auto;
+  color: var(--success);
+}
+
+.pdf-submission-reminder {
+  display: flex;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid #eadfca;
+  border-radius: 10px;
+  color: var(--stone);
+  background: #fbf6ed;
+}
+
+.pdf-submission-reminder svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.pdf-submission-reminder p {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+/* Admin marking */
+
+.pdf-marking-documents {
+  grid-column: 1;
+}
+
+.pdf-marking-form-column {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.marking-paper-viewer {
+  height: 58vh;
+  min-height: 480px;
+}
+
+.pdf-review-instructions {
+  margin: 13px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: pre-wrap;
+}
+
+.pdf-answer-file-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.pdf-answer-file .button {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.pdf-review-submitted {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 13px;
+  padding-top: 12px;
+  border-top: 1px solid #edf0f2;
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.pdf-review-submitted svg {
+  color: var(--success);
+}
+
+.pdf-marking-form .marking-total {
+  margin-bottom: 18px;
+}
+
+.pdf-marking-form .marking-total strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-marking-form .marking-total strong span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Responsive layout */
+
+@media (max-width: 1050px) {
+  .pdf-assessment-grid,
+  .pdf-marking-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pdf-marking-documents,
+  .pdf-marking-form-column {
+    grid-column: 1;
+  }
+
+  .pdf-marking-form-column {
+    order: -1;
+  }
+
+  .assessment-paper-viewer {
+    height: 68vh;
+    min-height: 480px;
+  }
+}
+
+@media (max-width: 650px) {
+  .pdf-assessment-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pdf-assessment-meta {
+    width: 100%;
+  }
+
+  .pdf-assessment-meta > span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .pdf-paper-panel,
+  .pdf-upload-panel,
+  .pdf-review-card {
+    padding: 13px;
+  }
+
+  .assessment-paper-viewer {
+    height: 65vh;
+    min-height: 380px;
+  }
+
+  .pdf-answer-file {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .pdf-answer-file .button {
+    margin-left: 44px;
+  }
+}
