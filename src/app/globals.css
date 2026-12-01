@@ -1877,3 +1877,43 @@ button:disabled { cursor: not-allowed; opacity: .7; }
   .learner-directory-filters .form-field:first-child { grid-column: auto; }
   .learner-profile-avatar { width: 52px; height: 52px; flex-basis: 52px; border-radius: 14px; }
 }
+
+
+/* Learner answer evidence in question-level marking */
+.question-learner-response {
+  margin: 11px 0 15px;
+  padding: 12px 14px;
+  border: 1px solid #e6edf2;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+.question-learner-response > small {
+  display: block;
+  margin-bottom: 6px;
+  color: #8492a0;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .07em;
+}
+.question-learner-response pre {
+  margin: 0;
+  color: #3c4d61;
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.question-response-files { display: grid; gap: 8px; margin-top: 11px; }
+.question-response-files .pdf-answer-file {
+  padding: 8px 10px;
+  border: 1px solid #e8edf1;
+  border-radius: 8px;
+  background: #fff;
+}
+.question-response-files .pdf-uploaded-file-name { min-width: 0; }
+.question-response-files .pdf-uploaded-file-name strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.question-response-files .text-link { white-space: nowrap; }
