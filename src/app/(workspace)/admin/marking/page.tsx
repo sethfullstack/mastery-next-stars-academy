@@ -121,42 +121,41 @@ export default async function MarkingQueuePage() {
           delivery_mode
         `)
         .in("id", assessmentIds)
-        .eq("delivery_mode", "pdf")
     : { data: [] };
 
   const assessments =
     (assessmentsResult.data ?? []) as AssessmentRow[];
 
-  const pdfAssessmentIds = new Set(
+  const eligibleAssessmentIds = new Set(
     assessments.map((item) => item.id)
   );
 
-  const pdfAssignmentIds = new Set(
+  const eligibleAssignmentIds = new Set(
     assignments
       .filter((item) =>
-        pdfAssessmentIds.has(item.assessment_id)
+        eligibleAssessmentIds.has(item.assessment_id)
       )
       .map((item) => item.id)
   );
 
-  const pdfSubmissions = submissionRows.filter(
+  const eligibleSubmissions = submissionRows.filter(
     (item) =>
-      pdfAssignmentIds.has(item.learner_assignment_id)
+      eligibleAssignmentIds.has(item.learner_assignment_id)
   );
 
-  const pdfSubmissionIds = pdfSubmissions.map(
+  const eligibleSubmissionIds = eligibleSubmissions.map(
     (item) => item.id
   );
 
   const learnerIds = [
     ...new Set(
-      pdfSubmissions.map((item) => item.learner_id)
+      eligibleSubmissions.map((item) => item.learner_id)
     ),
   ];
 
   const [resultsResult, learnersResult] =
     await Promise.all([
-      pdfSubmissionIds.length
+      eligibleSubmissionIds.length
         ? supabase
             .from("assessment_results")
             .select(`
@@ -165,7 +164,7 @@ export default async function MarkingQueuePage() {
               raw_score,
               max_score
             `)
-            .in("submission_id", pdfSubmissionIds)
+            .in("submission_id", eligibleSubmissionIds)
         : Promise.resolve({ data: [] }),
 
       learnerIds.length
@@ -182,7 +181,7 @@ export default async function MarkingQueuePage() {
   const learners =
     (learnersResult.data ?? []) as LearnerRow[];
 
-  const pendingRows = pdfSubmissions.filter(
+  const pendingRows = eligibleSubmissions.filter(
     (row) =>
       !results.some(
         (result) =>
@@ -229,7 +228,7 @@ export default async function MarkingQueuePage() {
         <h1>Marking queue</h1>
 
         <p className="muted">
-          Review learner answer PDFs, award marks,
+          Review learner submissions, award marks,
           provide academic feedback and release results.
         </p>
       </div>
@@ -242,7 +241,7 @@ export default async function MarkingQueuePage() {
           </span>
           <small>AWAITING RELEASE</small>
           <strong>{pendingRows.length}</strong>
-          <span>PDF submissions awaiting release</span>
+          <span>Submissions awaiting release</span>
         </article>
 
         <article className="learner-metric">
@@ -270,7 +269,7 @@ export default async function MarkingQueuePage() {
         <div className="panel-heading">
           <div>
             <p className="eyebrow">WORK TO REVIEW</p>
-            <h2>PDF submissions</h2>
+            <h2>Assessment submissions</h2>
           </div>
         </div>
 
@@ -386,7 +385,7 @@ export default async function MarkingQueuePage() {
             <strong>Nothing is waiting to be marked</strong>
 
             <p>
-              Submitted PDF answer scripts will appear here.
+              Submitted PDF papers and online assessment attempts will appear here.
             </p>
           </div>
         )}
