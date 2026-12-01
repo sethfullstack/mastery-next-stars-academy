@@ -10,6 +10,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 import { ProgressChart } from "@/components/dashboard/progress-chart";
 import { LearnerNotes } from "./learner-notes";
+import { BaselineMarkOverride } from "./baseline-mark-override";
 
 export const metadata: Metadata = { title: "Learner profile" };
 
@@ -43,13 +44,14 @@ export default async function AdminLearnerProfilePage({
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(learnerId)) notFound();
 
   const supabase = await createClient();
-  const [learnerResult, profileResult, resultsResult, submissionsResult, notesResult, recommendationsResult] = await Promise.all([
+  const [learnerResult, profileResult, resultsResult, submissionsResult, notesResult, recommendationsResult, baselineMarkResult] = await Promise.all([
     supabase.from("learners").select("*").eq("id", learnerId).maybeSingle(),
     supabase.from("learner_learning_profiles").select("*").eq("learner_id", learnerId).maybeSingle(),
     supabase.from("assessment_results").select("submission_id, learner_id, raw_score, max_score, curved_score, curve_notes, feedback, released_at, graded_at").eq("learner_id", learnerId).order("graded_at", { ascending: false }).limit(40),
     supabase.from("assessment_submissions").select("id, learner_assignment_id, status, submitted_at, created_at").eq("learner_id", learnerId).order("created_at", { ascending: false }).limit(40),
     supabase.from("learner_staff_notes").select("id, title, body, pinned, created_at").eq("learner_id", learnerId).order("pinned", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("learning_recommendations").select("id, subject, topic_id, title, rationale, suggested_action, priority, status, created_at").eq("learner_id", learnerId).order("priority", { ascending: true }).order("created_at", { ascending: false }).limit(30),
+    supabase.from("learner_baseline_marks").select("raw_score, max_score, feedback, recorded_at").eq("learner_id", learnerId).maybeSingle(),
   ]);
 
   const learner = learnerResult.data;
@@ -98,6 +100,12 @@ export default async function AdminLearnerProfilePage({
     }));
 
   const learningProfile = profileResult.data;
+  const baselineMark = baselineMarkResult.data ? {
+    raw_score: Number(baselineMarkResult.data.raw_score),
+    max_score: Number(baselineMarkResult.data.max_score),
+    feedback: baselineMarkResult.data.feedback,
+    recorded_at: baselineMarkResult.data.recorded_at,
+  } : null;
   const notes = notesResult.data ?? [];
   const recommendations = recommendationsResult.data ?? [];
   const topicIds = [...new Set(recommendations.map((item) => item.topic_id).filter((id): id is string => Boolean(id)))];
@@ -133,6 +141,8 @@ export default async function AdminLearnerProfilePage({
         <article className="learner-metric"><span className="learner-metric-icon"><Clock3 size={18} /></span><small>IN PROGRESS</small><strong>{openCount}</strong><span>Open assessment attempt(s)</span></article>
         <article className="learner-metric"><span className="learner-metric-icon"><CheckCircle2 size={18} /></span><small>RESULTS RELEASED</small><strong>{results.filter((item) => item.released_at).length}</strong><span>Visible in learner portal</span></article>
       </section>
+
+      <BaselineMarkOverride learnerId={learner.id} existingMark={baselineMark} />
 
       <section className="dashboard-grid admin-learner-overview-grid">
         <article className="surface-card panel-card">
