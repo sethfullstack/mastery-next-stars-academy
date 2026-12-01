@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { CheckCircle2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { createTopic, type CurriculumState } from "./actions";
 
 const initialState: CurriculumState = {};
