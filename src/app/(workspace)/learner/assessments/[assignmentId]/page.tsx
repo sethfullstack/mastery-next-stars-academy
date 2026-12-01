@@ -313,28 +313,66 @@ export default async function LearnerAssessmentPage({
       );
     }
 
-    const { data: activeSubmission, error: submissionError } = await supabase
+    // First read the row with the learner's session and normal RLS policies.
+    const learnerRead = await supabase
       .from("assessment_submissions")
       .select("id, status, deadline_at")
       .eq("id", startedId)
       .eq("learner_id", learner.id)
-      .single();
+      .eq("learner_assignment_id", assignment.id)
+      .maybeSingle();
 
-    if (submissionError || !activeSubmission) {
-      console.error("Assessment attempt was created but could not be loaded", {
+    let activeSubmission = learnerRead.data;
+
+    // The start RPC is SECURITY DEFINER and can create/resume the attempt even
+    // when a production project's RLS policy cache/configuration prevents the
+    // follow-up learner SELECT. Fall back to a server-only read constrained by
+    // the exact RPC-returned ID, learner ID and assignment ID. No other
+    // submission can be returned by this query.
+    if (!activeSubmission) {
+      console.error("Learner session could not read the started submission; trying exact-owner server fallback", {
         assignmentId: assignment.id,
         learnerId: learner.id,
         submissionId: startedId,
-        message: submissionError?.message ?? "No submission row returned",
-        code: submissionError?.code ?? null,
+        message: learnerRead.error?.message ?? "No row visible under learner RLS",
+        code: learnerRead.error?.code ?? null,
       });
+
+      try {
+        const admin = createAdminClient();
+        const { data: privilegedSubmission, error: privilegedReadError } = await admin
+          .from("assessment_submissions")
+          .select("id, status, deadline_at")
+          .eq("id", startedId)
+          .eq("learner_id", learner.id)
+          .eq("learner_assignment_id", assignment.id)
+          .maybeSingle();
+
+        if (privilegedReadError) {
+          console.error("Exact-owner server fallback could not read the assessment attempt", {
+            assignmentId: assignment.id,
+            learnerId: learner.id,
+            submissionId: startedId,
+            message: privilegedReadError.message,
+            code: privilegedReadError.code,
+          });
+        } else {
+          activeSubmission = privilegedSubmission;
+        }
+      } catch (fallbackError) {
+        console.error("Exact-owner server fallback is not configured", fallbackError);
+      }
+    }
+
+    if (!activeSubmission) {
       return (
         <AssessmentUnavailable
-          title="Your assessment attempt could not be loaded."
-          message="The assignment was found, but MASTERY could not retrieve the newly created attempt. Your account and assignment are unchanged. Please refresh once, then contact the academy if this message remains."
+          title="Your assessment attempt was created but could not be opened."
+          message="MASTERY has recorded the start request, but its server could not read the matching attempt. No second attempt has been created. Please contact the academy and quote the assessment link so the stored attempt can be recovered."
         />
       );
     }
+
     submission = activeSubmission;
   }
 
