@@ -186,7 +186,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $upload_context$
 DECLARE
   v_learner_id uuid;
 BEGIN
@@ -213,7 +213,7 @@ BEGIN
     WHERE s.id = p_submission_id
       AND s.learner_id = v_learner_id;
 END;
-$;
+$upload_context$;
 
 REVOKE ALL ON FUNCTION public.get_learner_submission_upload_context(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.get_learner_submission_upload_context(uuid) TO authenticated;
