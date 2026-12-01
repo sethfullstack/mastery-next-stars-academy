@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import {
+  ArrowLeft,
+  Download,
+  ExternalLink,
+  FileText,
+  Clock3,
+  ShieldCheck,
+} from "lucide-react";
 
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
-import {
-  PdfAssessmentRunner,
-  type LearnerSubmissionFile,
-} from "../../assessment/[assignmentId]/pdf-assessment-runner";
 
 export const metadata: Metadata = {
   title: "Assessment paper",
@@ -32,24 +37,38 @@ type AssignmentRecord = {
   assessment_id: string;
   learner_id: string;
   status: string;
+  due_at: string | null;
   assessments: AssessmentRecord | AssessmentRecord[] | null;
 };
 
+function formatDate(value: string | null) {
+  if (!value) return "No deadline";
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "No deadline";
+
+  return new Intl.DateTimeFormat("en-ZA", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 /**
- * Learner-facing PDF assessment page.
+ * Static PDF assessment page.
  *
- * The learner opens an assignment from Baseline or My Learning.
- * MASTERY checks ownership, signs the private assessment PDF,
- * starts/resumes the attempt, then displays the uploaded paper
- * in the PDF viewer with the existing written-work submission flow.
+ * An assessment paper is an uploaded document, not an interactive
+ * question engine. This page securely resolves the assignment for
+ * the signed-in learner and embeds the original PDF in the browser.
  */
-export default async function LearnerAssessmentPage({
+export default async function LearnerAssessmentPaperPage({
   params,
 }: {
   params: Promise<{ assignmentId: string }>;
 }) {
   const { assignmentId } = await params;
-
   const { user } = await requireRole(["learner"]);
   const supabase = await createClient();
 
@@ -67,8 +86,8 @@ export default async function LearnerAssessmentPage({
     redirect("/learner/onboarding");
   }
 
-  // The assignment ID is an opaque route key. Ownership is
-  // enforced server-side; a learner cannot open another learner's paper.
+  // Always scope the assignment to the authenticated learner.
+  // The UUID in the URL alone never grants access to a paper.
   const { data: assignmentData, error: assignmentError } =
     await supabase
       .from("learner_assignments")
@@ -77,6 +96,7 @@ export default async function LearnerAssessmentPage({
         assessment_id,
         learner_id,
         status,
+        due_at,
         assessments!inner(
           id,
           title,
@@ -105,106 +125,156 @@ export default async function LearnerAssessmentPage({
   }
 
   const assignment = assignmentData as unknown as AssignmentRecord;
-  const relation = assignment.assessments;
-  const assessment = Array.isArray(relation) ? relation[0] : relation;
-
-  if (!assessment || assessment.status !== "published") {
-    notFound();
-  }
+  const assessmentRelation = assignment.assessments;
+  const assessment = Array.isArray(assessmentRelation)
+    ? assessmentRelation[0]
+    : assessmentRelation;
 
   if (
+    !assessment ||
+    assessment.status !== "published" ||
     assessment.delivery_mode !== "pdf" ||
     !assessment.paper_object_path
   ) {
-    return (
-      <div className="surface-card waiting-card page-enter">
-        <p className="eyebrow">ASSESSMENT NOT READY</p>
-        <h2>This assessment does not have a PDF paper yet.</h2>
-        <p>Please contact Next Stars Academy.</p>
-      </div>
-    );
+    notFound();
   }
 
-  // The database RPC creates or resumes one attempt for this learner
-  // and assignment. The UUID is never displayed to the learner.
-  const { data: submissionId, error: startError } =
-    await supabase.rpc("start_assessment", {
-      p_learner_assignment_id: assignment.id,
-    });
+  // Keep the Storage bucket private. The learner receives a short-lived
+  // signed URL only after the assignment ownership check succeeds.
+  const { data: signedPaper, error: signedPaperError } =
+    await supabase.storage
+      .from("assessment-assets")
+      .createSignedUrl(assessment.paper_object_path, 60 * 60);
 
-  if (startError || !submissionId) {
+  if (signedPaperError || !signedPaper?.signedUrl) {
     return (
       <div className="surface-card waiting-card page-enter">
-        <p className="eyebrow">ASSESSMENT NOT AVAILABLE</p>
-        <h2>We couldn't open this assessment.</h2>
+        <p className="eyebrow">PAPER UNAVAILABLE</p>
+        <h2>The assessment PDF could not be opened.</h2>
         <p>
-          {startError?.message ?? "Please contact the academy."}
+          Please refresh the page. Contact Next Stars Academy if
+          the problem continues.
         </p>
       </div>
     );
   }
 
-  const [
-    submissionResult,
-    filesResult,
-    paperResult,
-  ] = await Promise.all([
-    supabase
-      .from("assessment_submissions")
-      .select("id, deadline_at, status")
-      .eq("id", submissionId as string)
-      .single(),
-
-    supabase
-      .from("submission_files")
-      .select("id, original_filename, size_bytes, uploaded_at")
-      .eq("submission_id", submissionId as string)
-      .order("uploaded_at", { ascending: true }),
-
-    // Assessment papers live in a private bucket. Never expose
-    // a permanent public storage URL to the learner.
-    supabase.storage
-      .from("assessment-assets")
-      .createSignedUrl(assessment.paper_object_path, 3600),
-  ]);
-
-  const submission = submissionResult.data;
-
-  if (!submission) {
-    notFound();
-  }
-
-  if (submission.status !== "in_progress") {
-    redirect("/learner");
-  }
-
-  if (paperResult.error || !paperResult.data?.signedUrl) {
-    return (
-      <div className="surface-card waiting-card page-enter">
-        <p className="eyebrow">PAPER UNAVAILABLE</p>
-        <h2>The assessment PDF could not be opened.</h2>
-        <p>Please refresh the page or contact the academy.</p>
-      </div>
-    );
-  }
+  const isBaseline = assessment.kind === "baseline";
+  const backHref = isBaseline ? "/learner/baseline" : "/learner";
+  const paperName =
+    assessment.paper_original_filename ?? "Assessment paper.pdf";
 
   return (
-    <PdfAssessmentRunner
-      title={assessment.title}
-      description={assessment.description}
-      instructions={assessment.instructions}
-      subject={assessment.subject}
-      kind={assessment.kind}
-      totalMarks={Number(assessment.total_marks)}
-      paperName={
-        assessment.paper_original_filename ?? "Assessment paper.pdf"
-      }
-      paperUrl={paperResult.data.signedUrl}
-      submissionId={submission.id}
-      deadlineAt={submission.deadline_at}
-      existingFiles={
-        (filesResult.data ?? []) as LearnerSubmissionFile[]
-      }
-    />
+    <div className="page-enter learner-page pdf-static-page">
+      <Link className="back-link" href={backHref}>
+        <ArrowLeft size={15} />
+        {isBaseline ? "Back to baseline assessment" : "Back to my learning"}
+      </Link>
+
+      <div className="page-heading pdf-static-heading">
+        <p className="eyebrow">
+          {assessment.subject ?? "ACADEMIC ASSESSMENT"} ·{" "}
+          {assessment.kind.replaceAll("_", " ").toUpperCase()}
+        </p>
+        <h1>{assessment.title}</h1>
+        <p className="muted">
+          {assessment.description ??
+            "Read the uploaded assessment paper below."}
+        </p>
+      </div>
+
+      <section className="surface-card pdf-static-details" aria-label="Assessment details">
+        <div className="pdf-static-detail">
+          <span className="pdf-static-detail-icon">
+            <FileText size={17} />
+          </span>
+          <span>
+            <small>TOTAL MARKS</small>
+            <strong>{Number(assessment.total_marks)}</strong>
+          </span>
+        </div>
+
+        <div className="pdf-static-detail">
+          <span className="pdf-static-detail-icon">
+            <Clock3 size={17} />
+          </span>
+          <span>
+            <small>TIME ALLOWED</small>
+            <strong>
+              {assessment.duration_minutes
+                ? `${assessment.duration_minutes} minutes`
+                : "Not specified"}
+            </strong>
+          </span>
+        </div>
+
+        <div className="pdf-static-detail">
+          <span className="pdf-static-detail-icon">
+            <ShieldCheck size={17} />
+          </span>
+          <span>
+            <small>SUBMISSION DEADLINE</small>
+            <strong>{formatDate(assignment.due_at)}</strong>
+          </span>
+        </div>
+      </section>
+
+      {assessment.instructions ? (
+        <section className="surface-card pdf-static-instructions">
+          <p className="eyebrow">INSTRUCTIONS</p>
+          <p>{assessment.instructions}</p>
+        </section>
+      ) : null}
+
+      <section className="surface-card pdf-static-paper-card">
+        <div className="pdf-static-paper-toolbar">
+          <div className="pdf-static-file">
+            <span className="pdf-static-file-icon">
+              <FileText size={19} />
+            </span>
+            <span>
+              <strong>{paperName}</strong>
+              <small>PDF assessment paper</small>
+            </span>
+          </div>
+
+          <div className="pdf-static-paper-actions">
+            <a
+              className="button button-secondary button-small"
+              href={signedPaper.signedUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ExternalLink size={15} />
+              Open in new tab
+            </a>
+            <a
+              className="button button-primary button-small"
+              href={signedPaper.signedUrl}
+              target="_blank"
+              rel="noreferrer"
+              download={paperName}
+            >
+              <Download size={15} />
+              Download PDF
+            </a>
+          </div>
+        </div>
+
+        <iframe
+          className="assessment-paper-viewer pdf-static-viewer"
+          src={`${signedPaper.signedUrl}#toolbar=1&navpanes=0&view=FitH`}
+          title={`${assessment.title} PDF question paper`}
+        />
+
+        <div className="pdf-static-viewer-footer">
+          <ShieldCheck size={15} />
+          <span>
+            This document is securely provided to your learner account.
+            Your assessment paper is displayed here in read-only format.
+          </span>
+        </div>
+      </section>
+    </div>
   );
 }
