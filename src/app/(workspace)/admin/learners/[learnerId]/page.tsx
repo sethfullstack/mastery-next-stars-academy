@@ -43,7 +43,7 @@ export default async function AdminLearnerProfilePage({
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(learnerId)) notFound();
 
   const supabase = await createClient();
-  const [learnerResult, profileResult, resultsResult, submissionsResult, notesResult] = await Promise.all([
+  const [learnerResult, profileResult, resultsResult, submissionsResult, notesResult, recommendationsResult] = await Promise.all([
     supabase.from("learners").select("*").eq("id", learnerId).maybeSingle(),
     supabase.from("learner_learning_profiles").select("*").eq("learner_id", learnerId).maybeSingle(),
     supabase.from("assessment_results").select("submission_id, learner_id, raw_score, max_score, curved_score, curve_notes, feedback, released_at, graded_at").eq("learner_id", learnerId).order("graded_at", { ascending: false }).limit(40),
