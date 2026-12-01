@@ -1,88 +1,78 @@
-
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { createClient } from "@/lib/supabase/server";
 
-type RouteContext = {
-  params: Promise<{ submissionId: string }>;
-};
+export const runtime = "nodejs";
+
+type RouteContext = { params: Promise<{ submissionId: string }> };
 
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ALLOWED_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
-export async function POST(
-  request: NextRequest,
-  context: RouteContext
-) {
+async function hasValidSignature(file: File): Promise<boolean> {
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+
+  if (file.type === "application/pdf") {
+    return new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-";
+  }
+  if (file.type === "image/png") {
+    return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e
+      && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a
+      && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  }
+  if (file.type === "image/jpeg") {
+    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  }
+  if (file.type === "image/webp") {
+    return new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF"
+      && new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP";
+  }
+  return false;
+}
+
+export async function POST(request: NextRequest, context: RouteContext) {
   const { submissionId } = await context.params;
-
-  if (!/^[0-9a-f-]{36}$/i.test(submissionId)) {
-    return NextResponse.json(
-      { error: "Invalid submission." },
-      { status: 400 }
-    );
+  if (!UUID.test(submissionId)) {
+    return NextResponse.json({ error: "Invalid submission." }, { status: 400 });
   }
 
-  const contentLength = Number(
-    request.headers.get("content-length") ?? 0
-  );
-
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
   if (contentLength > MAX_FILE_SIZE + 1_048_576) {
-    return NextResponse.json(
-      { error: "The PDF must be smaller than 20 MB." },
-      { status: 413 }
-    );
+    return NextResponse.json({ error: "Files must be 20 MB or smaller." }, { status: 413 });
   }
 
   const supabase = await createClient();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
+  const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json(
-      { error: "Sign in to upload your answers." },
-      { status: 401 }
-    );
+    return NextResponse.json({ error: "Sign in to upload your answers." }, { status: 401 });
   }
 
   const formData = await request.formData();
   const file = formData.get("file");
+  const rawQuestionId = String(formData.get("questionId") ?? "").trim();
+  const questionId = rawQuestionId || null;
 
   if (!(file instanceof File) || file.size <= 0) {
-    return NextResponse.json(
-      { error: "Choose an answer PDF." },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "Choose a file to upload." }, { status: 400 });
   }
-
   if (file.size > MAX_FILE_SIZE) {
-    return NextResponse.json(
-      { error: "The PDF must be smaller than 20 MB." },
-      { status: 413 }
-    );
+    return NextResponse.json({ error: "Files must be 20 MB or smaller." }, { status: 413 });
   }
-
-  if (
-    file.type !== "application/pdf" ||
-    !file.name.toLowerCase().endsWith(".pdf")
-  ) {
-    return NextResponse.json(
-      { error: "Only PDF answer files are accepted." },
-      { status: 415 }
-    );
+  if (!ALLOWED_TYPES.has(file.type)) {
+    return NextResponse.json({ error: "Use a PDF, JPEG, PNG or WEBP file." }, { status: 415 });
   }
-
-  const signature = new TextDecoder().decode(
-    new Uint8Array(await file.slice(0, 5).arrayBuffer())
-  );
-
-  if (signature !== "%PDF-") {
-    return NextResponse.json(
-      { error: "The selected file is not a valid PDF." },
-      { status: 415 }
-    );
+  if (!await hasValidSignature(file)) {
+    return NextResponse.json({ error: "The file content does not match its file type." }, { status: 415 });
+  }
+  if (questionId && !UUID.test(questionId)) {
+    return NextResponse.json({ error: "Invalid question reference." }, { status: 400 });
   }
 
   const { data: learner } = await supabase
@@ -92,10 +82,7 @@ export async function POST(
     .single();
 
   if (!learner) {
-    return NextResponse.json(
-      { error: "Learner record not found." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "Learner record not found." }, { status: 403 });
   }
 
   const { data: submission } = await supabase
@@ -106,33 +93,21 @@ export async function POST(
     .single();
 
   if (!submission || submission.status !== "in_progress") {
-    return NextResponse.json(
-      { error: "This submission is not open for uploads." },
-      { status: 403 }
-    );
+    return NextResponse.json({ error: "This submission is not open for uploads." }, { status: 403 });
   }
-
-  if (
-    submission.deadline_at &&
-    new Date(submission.deadline_at).getTime() < Date.now()
-  ) {
-    return NextResponse.json(
-      { error: "The assessment deadline has passed." },
-      { status: 403 }
-    );
+  if (submission.deadline_at && new Date(submission.deadline_at).getTime() < Date.now()) {
+    return NextResponse.json({ error: "The assessment deadline has passed." }, { status: 403 });
   }
 
   const { data: assignment } = await supabase
     .from("learner_assignments")
     .select("assessment_id")
     .eq("id", submission.learner_assignment_id)
+    .eq("learner_id", learner.id)
     .single();
 
   if (!assignment) {
-    return NextResponse.json(
-      { error: "The assignment could not be found." },
-      { status: 404 }
-    );
+    return NextResponse.json({ error: "The assignment could not be found." }, { status: 404 });
   }
 
   const { data: assessment } = await supabase
@@ -141,78 +116,95 @@ export async function POST(
     .eq("id", assignment.assessment_id)
     .single();
 
-  if (assessment?.delivery_mode !== "pdf") {
-    return NextResponse.json(
-      { error: "This assessment does not accept PDF answer uploads." },
-      { status: 400 }
-    );
+  if (!assessment) {
+    return NextResponse.json({ error: "The assessment could not be found." }, { status: 404 });
   }
 
-  const existingCount = await supabase
-    .from("submission_files")
-    .select("id", { count: "exact", head: true })
-    .eq("submission_id", submission.id)
-    .eq("mime_type", "application/pdf");
+  if (assessment.delivery_mode === "pdf") {
+    if (questionId || file.type !== "application/pdf") {
+      return NextResponse.json({ error: "Upload one PDF answer script for this paper." }, { status: 415 });
+    }
+    const { count, error } = await supabase
+      .from("submission_files")
+      .select("id", { count: "exact", head: true })
+      .eq("submission_id", submission.id)
+      .eq("mime_type", "application/pdf");
 
-  if ((existingCount.count ?? 0) >= 5) {
-    return NextResponse.json(
-      { error: "A maximum of five answer PDFs can be uploaded." },
-      { status: 400 }
-    );
+    if (error) {
+      return NextResponse.json({ error: "Could not verify your existing uploads." }, { status: 500 });
+    }
+    if ((count ?? 0) >= 5) {
+      return NextResponse.json({ error: "A maximum of five answer PDFs can be uploaded." }, { status: 400 });
+    }
+  } else {
+    if (!questionId) {
+      return NextResponse.json({ error: "Choose the question that this working belongs to." }, { status: 400 });
+    }
+    const { data: question } = await supabase
+      .from("assessment_questions")
+      .select("id, kind")
+      .eq("id", questionId)
+      .eq("assessment_id", assignment.assessment_id)
+      .single();
+
+    if (!question) {
+      return NextResponse.json({ error: "This question does not belong to the assessment." }, { status: 400 });
+    }
+
+    const { count, error } = await supabase
+      .from("submission_files")
+      .select("id", { count: "exact", head: true })
+      .eq("submission_id", submission.id);
+
+    if (error) {
+      return NextResponse.json({ error: "Could not verify your existing uploads." }, { status: 500 });
+    }
+    if ((count ?? 0) >= 25) {
+      return NextResponse.json({ error: "A maximum of 25 files can be attached to one assessment." }, { status: 400 });
+    }
   }
 
   const safeName = file.name
     .normalize("NFKD")
     .replace(/[^a-zA-Z0-9._-]/g, "_")
-    .slice(-100) || "answers.pdf";
+    .slice(-100) || "answers-file";
 
-  const objectPath =
-    `${learner.id}/${submission.id}/answer/${randomUUID()}-${safeName}`;
+  const folder = questionId ?? "answer";
+  const objectPath = `${learner.id}/${submission.id}/${folder}/${randomUUID()}-${safeName}`;
 
   const { error: uploadError } = await supabase.storage
     .from("learner-submissions")
     .upload(objectPath, file, {
-      contentType: "application/pdf",
+      contentType: file.type,
       upsert: false,
       cacheControl: "60",
     });
 
   if (uploadError) {
-    return NextResponse.json(
-      { error: "The PDF could not be stored. Please try again." },
-      { status: 500 }
-    );
+    console.error("Learner submission upload failed:", uploadError);
+    return NextResponse.json({ error: "The file could not be stored. Please try again." }, { status: 500 });
   }
 
-  const { data: record, error: recordError } =
-    await supabase
-      .from("submission_files")
-      .insert({
-        submission_id: submission.id,
-        learner_id: learner.id,
-        question_id: null,
-        bucket_id: "learner-submissions",
-        object_path: objectPath,
-        original_filename: safeName,
-        mime_type: "application/pdf",
-        size_bytes: file.size,
-      })
-      .select("id, original_filename, size_bytes, uploaded_at")
-      .single();
+  const { data: record, error: recordError } = await supabase
+    .from("submission_files")
+    .insert({
+      submission_id: submission.id,
+      learner_id: learner.id,
+      question_id: questionId,
+      bucket_id: "learner-submissions",
+      object_path: objectPath,
+      original_filename: safeName,
+      mime_type: file.type,
+      size_bytes: file.size,
+    })
+    .select("id, original_filename, size_bytes, uploaded_at, question_id")
+    .single();
 
   if (recordError || !record) {
-    await supabase.storage
-      .from("learner-submissions")
-      .remove([objectPath]);
-
-    return NextResponse.json(
-      { error: "The PDF could not be linked to your submission." },
-      { status: 500 }
-    );
+    await supabase.storage.from("learner-submissions").remove([objectPath]);
+    console.error("Submission file metadata insert failed:", recordError);
+    return NextResponse.json({ error: "The file could not be linked to your submission." }, { status: 500 });
   }
 
-  return NextResponse.json(
-    { file: record },
-    { status: 201 }
-  );
+  return NextResponse.json({ file: record }, { status: 201 });
 }
