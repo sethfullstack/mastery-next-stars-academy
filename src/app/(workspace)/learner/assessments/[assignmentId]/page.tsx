@@ -47,6 +47,22 @@ type QuestionRecord = {
   assessment_question_options: QuestionOption[] | null;
 };
 
+
+function seededShuffle<T>(items: T[], seedText: string): T[] {
+  const shuffled = [...items];
+  let seed = 2166136261;
+  for (let index = 0; index < seedText.length; index += 1) {
+    seed ^= seedText.charCodeAt(index);
+    seed = Math.imul(seed, 16777619);
+  }
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const target = seed % (index + 1);
+    [shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]];
+  }
+  return shuffled;
+}
+
 function formatDate(value: string | null) {
   if (!value) return "No deadline";
   const date = new Date(value);
@@ -301,7 +317,16 @@ export default async function LearnerAssessmentPage({
       marks: Number(question.marks),
       config: question.config ?? {},
       media: media.filter((item): item is { url: string; type: "pdf" | "image" } => item !== null),
-      options: (question.assessment_question_options ?? []).slice().sort((a, b) => a.position - b.position),
+      options: (() => {
+        const orderedOptions = (question.assessment_question_options ?? [])
+          .slice()
+          .sort((a, b) => a.position - b.position);
+        // Keep the ordering exercise stable while hiding its correct sequence.
+        const visibleOptions = question.kind === "ordering"
+          ? seededShuffle(orderedOptions, `${submission!.id}:${question.id}`)
+          : orderedOptions;
+        return visibleOptions.map((option, index) => ({ ...option, position: index }));
+      })(),
     };
   }));
 
