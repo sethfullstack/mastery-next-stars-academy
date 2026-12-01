@@ -337,11 +337,8 @@ export function PdfAssessmentRunner(props: Props) {
    * use exactly the same secure upload route.
    */
   async function uploadAnswerPdf(file: File) {
-    if (
-      file.type !== "application/pdf" ||
-      !file.name.toLowerCase().endsWith(".pdf")
-    ) {
-      throw new Error("The answer document must be a PDF.");
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      throw new Error("Choose a file with a .pdf extension.");
     }
 
     if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
