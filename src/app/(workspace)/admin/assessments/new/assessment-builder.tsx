@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, CirclePlus, FileQuestion, Minus, Plus, Save, Trash2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, CirclePlus, Minus, Plus, Save, Trash2 } from "lucide-react";
 import { createQuestionAssessment, type QuestionAssessmentState } from "./actions";
 
 type QuestionKind = "single_choice" | "multiple_choice" | "ordering" | "short_answer" | "long_answer" | "file_upload";
