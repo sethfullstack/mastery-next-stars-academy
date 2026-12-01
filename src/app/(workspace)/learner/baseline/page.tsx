@@ -30,7 +30,7 @@ export default async function BaselinePage() {
         <article className="surface-card assignment-card" key={item.id}>
           <div className="assignment-icon"><ClipboardCheck size={22} /></div>
           <div className="assignment-main"><span className="eyebrow">DIAGNOSTIC ASSESSMENT</span><h2>{item.assessments.title}</h2><p>{item.assessments.description || "Your initial academic baseline."}</p><div className="assignment-meta"><span>{item.assessments.subject || "Multiple subjects"}</span>{item.assessments.duration_minutes ? <span><Clock3 size={13} /> {item.assessments.duration_minutes} minutes</span> : null}</div></div>
-          <Link className="button button-primary button-small" href={`/learner/assessment/${item.id}`}>{item.status === "in_progress" ? "Continue assessment" : "Start assessment"}<ArrowRight size={14} /></Link>
+          <Link className="button button-primary button-small" href={`/learner/assessments/${item.id}`}>{item.status === "in_progress" ? "Continue assessment" : "Start assessment"}<ArrowRight size={14} /></Link>
         </article>
       )) : (
         <section className="surface-card waiting-card"><span className="waiting-icon"><Clock3 size={26} /></span><p className="eyebrow">AWAITING ACADEMY ASSIGNMENT</p><h2>Your learning profile is complete.</h2><p>The academy will attach your baseline assessment to your account. It will appear here when it has been published and assigned to you.</p><div className="waiting-progress"><span /><span /><span /></div><small>Next: diagnostic assessment · Then: your personalised learning dashboard</small></section>
