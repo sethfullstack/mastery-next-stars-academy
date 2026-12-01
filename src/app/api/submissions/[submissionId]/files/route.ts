@@ -222,6 +222,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const { submissionId } = await context.params;
   if (!UUID.test(submissionId)) return jsonError("Invalid submission.", 400);
 
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > 16_384) {
+    return jsonError("The upload request metadata is too large.", 413);
+  }
+
   const body = await request.json().catch(() => null);
   const metadata = parseUploadMetadata(body);
   if (!metadata) {
