@@ -568,6 +568,13 @@ export function PdfAssessmentRunner(props: Props) {
                   }}
                 />
               </label>
+
+              {busyUpload ? (
+                <div className="pdf-conversion-progress" role="status">
+                  <span className="conversion-spinner" />
+                  <span>Uploading your answer PDF securely and verifying the file…</span>
+                </div>
+              ) : null}
             </div>
 
             {/* OPTION 2: IMAGE TO PDF */}
