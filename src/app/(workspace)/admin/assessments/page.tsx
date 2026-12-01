@@ -98,7 +98,7 @@ export default async function AssessmentsPage({ searchParams }: { searchParams: 
                   <th>SUBJECT</th>
                   <th>PAPER</th>
                   <th>STATUS</th>
-                  <th>TIME</th>
+                  <th>SUGGESTED TIME</th>
                 </tr>
               </thead>
 
