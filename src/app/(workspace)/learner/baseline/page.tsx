@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  CalendarClock,
+  CheckCircle2,
   ClipboardCheck,
   Clock3,
   FileText,
@@ -24,8 +25,7 @@ type AssessmentRecord = {
   duration_minutes: number | null;
   subject: string | null;
   status: string;
-  delivery_mode: string;
-  paper_object_path: string | null;
+  delivery_mode: "pdf" | "questions";
 };
 
 type AssignmentRecord = {
@@ -34,6 +34,19 @@ type AssignmentRecord = {
   status: string;
   assessments: AssessmentRecord | AssessmentRecord[] | null;
 };
+
+function displayDeadline(value: string | null) {
+  if (!value) return "No deadline";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "No deadline";
+  return new Intl.DateTimeFormat("en-ZA", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
 
 export default async function BaselinePage() {
   const { user } = await requireRole(["learner"]);
@@ -49,28 +62,28 @@ export default async function BaselinePage() {
   if (!learner.onboarding_completed_at) redirect("/learner/onboarding");
   if (learner.baseline_completed_at) redirect("/learner");
 
-  // Learners remain on this page until their baseline is complete.
-  // Show all assigned assessment types, not only uploaded PDFs.
+  // Load all baseline assignments so completed and outstanding papers are
+  // visible together. Each card opens its own secure submission route.
   const { data: rows, error } = await supabase
     .from("learner_assignments")
-    .select("id, due_at, status, assessments!inner(id, title, description, kind, duration_minutes, subject, status, delivery_mode, paper_object_path)")
+    .select("id, due_at, status, assessments!inner(id, title, description, kind, duration_minutes, subject, status, delivery_mode)")
     .eq("learner_id", learner.id)
-    .in("status", ["assigned", "in_progress", "overdue"])
-    .order("assigned_at", { ascending: false });
+    .in("status", ["assigned", "in_progress", "overdue", "submitted", "graded", "returned"])
+    .order("assigned_at", { ascending: true });
 
   const assignments = (rows ?? []) as unknown as AssignmentRecord[];
   const papers = assignments.flatMap((assignment) => {
     const relation = assignment.assessments;
     const assessment = Array.isArray(relation) ? relation[0] : relation;
-    if (
-      !assessment ||
-      assessment.status !== "published"
-    ) return [];
+    if (!assessment || assessment.status !== "published") return [];
     return [{ assignment, assessment }];
   });
 
   const baseline = papers.filter((paper) => paper.assessment.kind === "baseline");
   const otherPapers = papers.filter((paper) => paper.assessment.kind !== "baseline");
+  const activeBaseline = baseline.filter(({ assignment }) =>
+    ["assigned", "in_progress", "overdue"].includes(assignment.status)
+  );
 
   return (
     <div className="page-enter learner-page">
@@ -78,19 +91,19 @@ export default async function BaselinePage() {
         <p className="eyebrow">YOUR LEARNING JOURNEY · STEP 2 OF 2</p>
         <h1>Your baseline assessment.</h1>
         <p className="muted">
-          This assessment helps us understand your starting point.
-          It is diagnostic: the purpose is to identify strengths and
-          learning gaps, not to label you.
+          This diagnostic assessment helps us understand your starting point.
+          Its purpose is to identify strengths and learning gaps, not to label you.
         </p>
       </div>
 
       <div className="baseline-banner">
         <span className="baseline-banner-icon"><Info size={18} /></span>
         <div>
-          <strong>Take your time and show your thinking.</strong>
+          <strong>Open each assigned paper to complete and submit it.</strong>
           <p>
-            Open the assessment, complete your answers, and show your working
-            and follow the academy&apos;s instructions for submitting your work.
+            PDF papers include an answer-upload area. Online assessments let you
+            answer directly in MASTERY. Your work is attached to that specific
+            baseline assignment.
           </p>
         </div>
       </div>
@@ -103,34 +116,34 @@ export default async function BaselinePage() {
           <p>Please refresh the page or contact Next Stars Academy.</p>
         </section>
       ) : baseline.length ? (
-        <article className="surface-card assignment-card baseline-static-card">
-          <div className="assignment-icon"><ClipboardCheck size={22} /></div>
-          <div className="assignment-main">
-            <span className="eyebrow">DIAGNOSTIC ASSESSMENT</span>
-            <h2>
-              {baseline.length === 1
-                ? baseline[0].assessment.title
-                : baseline.length + " baseline assessments ready"}
-            </h2>
-            <p>
-              {baseline.length === 1
-                ? baseline[0].assessment.description ?? "Your initial academic baseline."
-                : "Your assigned baseline papers are ready. Open the assessment to complete and submit your work."}
-            </p>
-            <div className="assignment-meta">
-              <span><FileText size={13} /> {baseline.length} assessment{baseline.length === 1 ? "" : "s"}</span>
-              {baseline.length === 1 && baseline[0].assessment.subject ? (
-                <span>{baseline[0].assessment.subject}</span>
-              ) : null}
-              {baseline.length === 1 && baseline[0].assessment.duration_minutes ? (
-                <span><Clock3 size={13} /> {baseline[0].assessment.duration_minutes} minutes</span>
-              ) : null}
-            </div>
-          </div>
-          <Link className="button button-primary button-small" href="/learner/baseline/paper">
-            Continue to baseline <ArrowRight size={14} />
-          </Link>
-        </article>
+        <section className="baseline-assignment-list">
+          {baseline.map(({ assignment, assessment }) => {
+            const completed = ["submitted", "graded", "returned"].includes(assignment.status);
+            const inProgress = assignment.status === "in_progress";
+            return (
+              <article className="surface-card assignment-card baseline-static-card" key={assignment.id}>
+                <div className="assignment-icon">
+                  {completed ? <CheckCircle2 size={22} /> : <ClipboardCheck size={22} />}
+                </div>
+                <div className="assignment-main">
+                  <span className="eyebrow">DIAGNOSTIC ASSESSMENT · {assessment.delivery_mode === "pdf" ? "PDF PAPER" : "ONLINE TEST"}</span>
+                  <h2>{assessment.title}</h2>
+                  <p>{assessment.description ?? "Your initial academic baseline."}</p>
+                  <div className="assignment-meta">
+                    {assessment.subject ? <span>{assessment.subject}</span> : null}
+                    {assessment.duration_minutes ? <span><Clock3 size={13} /> {assessment.duration_minutes} minutes</span> : null}
+                    <span><CalendarClock size={13} /> Due: {displayDeadline(assignment.due_at)}</span>
+                    <span className={`status-chip status-${assignment.status}`}>{assignment.status.replaceAll("_", " ")}</span>
+                  </div>
+                </div>
+                <Link className="button button-primary button-small" href={`/learner/assessments/${assignment.id}`}>
+                  {completed ? "View submission" : inProgress ? "Continue assessment" : "Open and submit"}
+                  {completed ? <ArrowUpRight size={14} /> : <ArrowRight size={14} />}
+                </Link>
+              </article>
+            );
+          })}
+        </section>
       ) : (
         <section className="surface-card waiting-card">
           <span className="waiting-icon"><Clock3 size={26} /></span>
@@ -157,19 +170,13 @@ export default async function BaselinePage() {
           </div>
           <div className="assignment-list">
             {otherPapers.map(({ assignment, assessment }) => (
-              <Link
-                href={"/learner/assessments/" + assignment.id}
-                className="assignment-row"
-                key={assignment.id}
-              >
+              <Link href={`/learner/assessments/${assignment.id}`} className="assignment-row" key={assignment.id}>
                 <span className="assignment-list-icon"><FileText size={17} /></span>
                 <span className="assignment-list-copy">
                   <strong>{assessment.title}</strong>
                   <small>{assessment.subject ?? assessment.kind.replaceAll("_", " ")}</small>
                 </span>
-                <span className={"status-chip status-" + assignment.status}>
-                  {assignment.status.replaceAll("_", " ")}
-                </span>
+                <span className={`status-chip status-${assignment.status}`}>{assignment.status.replaceAll("_", " ")}</span>
                 <ArrowUpRight size={14} className="assignment-open-icon" />
               </Link>
             ))}
