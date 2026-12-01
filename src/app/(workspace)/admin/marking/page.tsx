@@ -54,7 +54,7 @@ type ResultRow = {
 
 export default async function MarkingQueuePage() {
 
-  await requireRole(["admin", "educator"]);
+  const { profile } = await requireRole(["admin", "educator"]);
 
   const supabase = await createClient();
 
@@ -310,9 +310,13 @@ export default async function MarkingQueuePage() {
                     <tr key={row.id}>
 
                       <td>
-                        <span className="table-primary">
-                          {learner?.learner_name ?? "Learner"}
-                        </span>
+                        {profile.role === "admin" && learner ? (
+                          <Link className="table-primary learner-directory-link" href={`/admin/learners/${learner.id}`}>
+                            {learner.learner_name}<ArrowUpRight size={13} />
+                          </Link>
+                        ) : (
+                          <span className="table-primary">{learner?.learner_name ?? "Learner"}</span>
+                        )}
 
                         <small>
                           {learner?.learner_code ?? "—"}
