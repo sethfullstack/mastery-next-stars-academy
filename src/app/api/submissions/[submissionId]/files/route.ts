@@ -16,25 +16,29 @@ const ALLOWED_TYPES = new Set([
   "image/webp",
 ]);
 
-async function hasValidSignature(file: File): Promise<boolean> {
+async function detectFileMimeType(file: File): Promise<string | null> {
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
 
-  if (file.type === "application/pdf") {
-    return new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-";
+  if (new TextDecoder().decode(bytes.slice(0, 5)) === "%PDF-") {
+    return "application/pdf";
   }
-  if (file.type === "image/png") {
-    return bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e
-      && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a
-      && bytes[6] === 0x1a && bytes[7] === 0x0a;
+  if (
+    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e
+    && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a
+    && bytes[6] === 0x1a && bytes[7] === 0x0a
+  ) {
+    return "image/png";
   }
-  if (file.type === "image/jpeg") {
-    return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return "image/jpeg";
   }
-  if (file.type === "image/webp") {
-    return new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF"
-      && new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP";
+  if (
+    new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF"
+    && new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP"
+  ) {
+    return "image/webp";
   }
-  return false;
+  return null;
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {
@@ -65,11 +69,11 @@ export async function POST(request: NextRequest, context: RouteContext) {
   if (file.size > MAX_FILE_SIZE) {
     return NextResponse.json({ error: "Files must be 20 MB or smaller." }, { status: 413 });
   }
-  if (!ALLOWED_TYPES.has(file.type)) {
-    return NextResponse.json({ error: "Use a PDF, JPEG, PNG or WEBP file." }, { status: 415 });
-  }
-  if (!await hasValidSignature(file)) {
-    return NextResponse.json({ error: "The file content does not match its file type." }, { status: 415 });
+  // Browsers do not always report PDF/image MIME types consistently.
+  // Trust the file signature and persist the detected type, not file.type.
+  const detectedMimeType = await detectFileMimeType(file);
+  if (!detectedMimeType || !ALLOWED_TYPES.has(detectedMimeType)) {
+    return NextResponse.json({ error: "Use a valid PDF, JPEG, PNG or WEBP file." }, { status: 415 });
   }
   if (questionId && !UUID.test(questionId)) {
     return NextResponse.json({ error: "Invalid question reference." }, { status: 400 });
@@ -121,7 +125,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   }
 
   if (assessment.delivery_mode === "pdf") {
-    if (questionId || file.type !== "application/pdf") {
+    if (questionId || detectedMimeType !== "application/pdf") {
       return NextResponse.json({ error: "Upload one PDF answer script for this paper." }, { status: 415 });
     }
     const { count, error } = await supabase
@@ -175,7 +179,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const { error: uploadError } = await supabase.storage
     .from("learner-submissions")
     .upload(objectPath, file, {
-      contentType: file.type,
+      contentType: detectedMimeType,
       upsert: false,
       cacheControl: "60",
     });
@@ -194,7 +198,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       bucket_id: "learner-submissions",
       object_path: objectPath,
       original_filename: safeName,
-      mime_type: file.type,
+      mime_type: detectedMimeType,
       size_bytes: file.size,
     })
     .select("id, original_filename, size_bytes, uploaded_at, question_id")
