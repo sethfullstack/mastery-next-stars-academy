@@ -95,8 +95,8 @@ npm run build
 5. For a PDF assessment, the learner opens or downloads the paper, uploads an answer PDF or photographs converted into a PDF, then submits. Files upload directly to private Supabase Storage through a signed upload token and are verified by the server before being registered.
 6. For a question-based assessment, the learner answers each question. Responses are saved through a server-side database function; written work can be attached to its question and is uploaded directly to private Storage.
 7. Suggested assessment durations are displayed for planning only. They do not auto-submit work or lock learners out. Actual assignment due dates and explicit assessment closing dates are checked by the database.
-7. Staff review submissions in the marking area, record marks and feedback, and explicitly release the result.
-8. Learners see released results and recommendations in their dashboard. Admins can open each learner record to review profile information, marks, progress and private notes.
+8. Staff review submissions in the marking area, record marks and feedback, and explicitly release the result.
+9. Learners see released results and recommendations in their dashboard. Admins can open each learner record to review profile information, marks, progress and private notes.
 
 ## Assessment integrity and access controls
 
