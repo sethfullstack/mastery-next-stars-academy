@@ -268,6 +268,11 @@ export async function PUT(request: NextRequest, context: RouteContext) {
   const { submissionId } = await context.params;
   if (!UUID.test(submissionId)) return jsonError("Invalid submission.", 400);
 
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > 16_384) {
+    return jsonError("The upload confirmation metadata is too large.", 413);
+  }
+
   const body = await request.json().catch(() => null);
   const metadata = parseUploadMetadata(body);
   const objectPath = body && typeof body === "object" && !Array.isArray(body)
