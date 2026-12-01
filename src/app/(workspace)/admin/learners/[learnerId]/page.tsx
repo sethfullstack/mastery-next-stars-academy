@@ -163,7 +163,7 @@ export default async function AdminLearnerProfilePage({
             <div className="learner-profile-detail-full"><small>LEARNER GOALS</small><p>{learningProfile.goals || "Not specified"}</p></div>
             {learningProfile.answers && Object.keys(learningProfile.answers).length ? <details className="learner-profile-raw-answers learner-profile-detail-full"><summary>View full questionnaire responses</summary><pre>{JSON.stringify(learningProfile.answers, null, 2)}</pre></details> : null}
           </div>
-        ) : <div className="compact-empty"><strong>Learning profile not completed.</strong><span>The learner's questionnaire responses will appear here after onboarding.</span></div>}
+        ) : <div className="compact-empty"><strong>Learning profile not completed.</strong><span>The learner&apos;s questionnaire responses will appear here after onboarding.</span></div>}
       </section>
 
       <section className="surface-card panel-card learner-analysis-panel">
