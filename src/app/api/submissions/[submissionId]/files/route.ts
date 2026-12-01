@@ -214,7 +214,7 @@ function isExpectedObjectPath(
 }
 
 /**
- * POST reserves a private object path and returns a short-lived signed upload
+ * POST reserves a private object path and returns a time-limited signed upload
  * token. The file bytes go directly from the browser to Supabase Storage, not
  * through a serverless function request body.
  */
