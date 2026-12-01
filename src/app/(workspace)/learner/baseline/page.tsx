@@ -50,7 +50,7 @@ export default async function BaselinePage() {
   if (learner.baseline_completed_at) redirect("/learner");
 
   // Learners remain on this page until their baseline is complete.
-  // Show every assigned PDF here, not only assessments of kind "baseline".
+  // Show all assigned assessment types, not only uploaded PDFs.
   const { data: rows, error } = await supabase
     .from("learner_assignments")
     .select("id, due_at, status, assessments!inner(id, title, description, kind, duration_minutes, subject, status, delivery_mode, paper_object_path)")
@@ -89,7 +89,7 @@ export default async function BaselinePage() {
         <div>
           <strong>Take your time and show your thinking.</strong>
           <p>
-            Open the assessment paper, complete your answers on paper,
+            Open the assessment, complete your answers, and show your working
             and follow the academy&apos;s instructions for submitting your work.
           </p>
         </div>
@@ -99,7 +99,7 @@ export default async function BaselinePage() {
         <section className="surface-card waiting-card">
           <span className="waiting-icon"><Clock3 size={26} /></span>
           <p className="eyebrow">ASSESSMENTS UNAVAILABLE</p>
-          <h2>Your assigned papers could not be loaded.</h2>
+          <h2>Your assigned assessments could not be loaded.</h2>
           <p>Please refresh the page or contact Next Stars Academy.</p>
         </section>
       ) : baseline.length ? (
@@ -110,7 +110,7 @@ export default async function BaselinePage() {
             <h2>
               {baseline.length === 1
                 ? baseline[0].assessment.title
-                : baseline.length + " baseline papers ready"}
+                : baseline.length + " baseline assessments ready"}
             </h2>
             <p>
               {baseline.length === 1
@@ -134,10 +134,10 @@ export default async function BaselinePage() {
       ) : (
         <section className="surface-card waiting-card">
           <span className="waiting-icon"><Clock3 size={26} /></span>
-          <p className="eyebrow">AWAITING BASELINE PAPER</p>
+          <p className="eyebrow">AWAITING BASELINE ASSESSMENT</p>
           <h2>Your learning profile is complete.</h2>
           <p>
-            The academy has not assigned a published baseline PDF to your
+            The academy has not assigned a published baseline assessment to your
             account yet. It will appear here as soon as it is assigned.
           </p>
           <div className="waiting-progress"><span /><span /><span /></div>
