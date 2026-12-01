@@ -18,7 +18,7 @@ export default async function LearnerDashboardPage() {
   if (!learner.baseline_completed_at) redirect("/learner/baseline");
 
   const [assignmentsResult, submissionsResult, recommendationsResult, resourceAssignmentsResult] = await Promise.all([
-    supabase.from("learner_assignments").select("id, status, due_at, assessments(title, kind, subject, duration_minutes)").eq("learner_id", learner.id).in("status", ["assigned", "in_progress", "overdue"]).order("due_at", { ascending: true }).limit(6),
+    supabase.from("learner_assignments").select("id, status, due_at, assessments(title, kind, subject, duration_minutes)").eq("learner_id", learner.id).in("status", ["assigned", "in_progress", "overdue"]).order("due_at", { ascending: true }).limit(50),
     supabase.from("assessment_results").select("submission_id, raw_score, max_score, curved_score, feedback, released_at, assessment_submissions(submitted_at)").eq("learner_id", learner.id).not("released_at", "is", null).order("released_at", { ascending: false }).limit(12),
     supabase.from("learning_recommendations").select("id, title, rationale, suggested_action, priority, subject").eq("learner_id", learner.id).eq("status", "open").order("priority", { ascending: true }).limit(3),
     supabase.from("learner_resource_assignments").select("resource_id").eq("learner_id", learner.id).order("assigned_at", { ascending: false }).limit(20),
