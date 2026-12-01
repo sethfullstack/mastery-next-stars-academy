@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { requireRole } from "@/lib/auth/guards";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -139,10 +140,30 @@ export default async function LearnerAssessmentPaperPage({
     notFound();
   }
 
-  // Keep the Storage bucket private. The learner receives a short-lived
-  // signed URL only after the assignment ownership check succeeds.
+  // The assignment ownership check above uses the learner's authenticated
+  // session. Use the server-only client only to sign this verified object path,
+  // avoiding a dependency on learner-facing Storage SELECT policies.
+  let storageAdmin: ReturnType<typeof createAdminClient>;
+
+  try {
+    storageAdmin = createAdminClient();
+  } catch (error) {
+    console.error("Assessment PDF signing client is not configured:", error);
+
+    return (
+      <div className="surface-card waiting-card page-enter">
+        <p className="eyebrow">PDF ACCESS NOT CONFIGURED</p>
+        <h2>The secure paper service is not configured.</h2>
+        <p>
+          The academy needs to add the Supabase server secret to the
+          deployment environment before private assessment PDFs can be opened.
+        </p>
+      </div>
+    );
+  }
+
   const { data: signedPaper, error: signedPaperError } =
-    await supabase.storage
+    await storageAdmin.storage
       .from("assessment-assets")
       .createSignedUrl(assessment.paper_object_path, 60 * 60);
 
