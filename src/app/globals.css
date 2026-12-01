@@ -1369,3 +1369,322 @@ button:disabled { cursor: not-allowed; opacity: .7; }
     align-items: flex-start;
   }
 }
+
+
+/* =========================================
+   MASTERY — STATIC LEARNER PDF PAPER VIEWER
+   NEXT STARS ACADEMY
+========================================= */
+
+.pdf-static-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.pdf-static-heading {
+  margin-bottom: 0;
+}
+
+.pdf-static-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  padding: 17px 20px;
+}
+
+.pdf-static-detail {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 4px 18px;
+  border-right: 1px solid #e9edf0;
+}
+
+.pdf-static-detail:first-child {
+  padding-left: 0;
+}
+
+.pdf-static-detail:last-child {
+  padding-right: 0;
+  border-right: 0;
+}
+
+.pdf-static-detail-icon,
+.pdf-static-file-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  color: #0e79b2;
+  background: #edf6fa;
+}
+
+.pdf-static-detail > span:last-child,
+.pdf-static-file > span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pdf-static-detail small,
+.pdf-static-file small {
+  color: var(--muted);
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.pdf-static-detail strong {
+  overflow-wrap: anywhere;
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.pdf-static-instructions {
+  padding: 17px 20px;
+  background: #fffdfa;
+}
+
+.pdf-static-instructions .eyebrow {
+  margin: 0 0 8px;
+}
+
+.pdf-static-instructions p:last-child {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.pdf-static-paper-card {
+  overflow: hidden;
+  padding: 0;
+}
+
+.pdf-static-paper-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 16px 19px;
+  border-bottom: 1px solid #e9edf0;
+}
+
+.pdf-static-file {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+}
+
+.pdf-static-file strong {
+  overflow: hidden;
+  max-width: 420px;
+  color: var(--navy);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-static-file small {
+  font-size: 9px;
+  letter-spacing: .02em;
+  text-transform: none;
+}
+
+.pdf-static-paper-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pdf-static-viewer {
+  display: block;
+  width: 100%;
+  height: min(82vh, 1100px);
+  min-height: 680px;
+  border: 0;
+  border-radius: 0;
+  background: #f0f2f4;
+}
+
+.pdf-static-viewer-footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 18px;
+  border-top: 1px solid #e9edf0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.pdf-static-viewer-footer svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--success);
+}
+
+@media (max-width: 800px) {
+  .pdf-static-details {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .pdf-static-detail,
+  .pdf-static-detail:first-child,
+  .pdf-static-detail:last-child {
+    padding: 11px 0;
+    border-right: 0;
+    border-bottom: 1px solid #e9edf0;
+  }
+
+  .pdf-static-detail:last-child {
+    border-bottom: 0;
+  }
+
+  .pdf-static-paper-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pdf-static-paper-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .pdf-static-viewer {
+    height: 75vh;
+    min-height: 540px;
+  }
+}
+
+@media (max-width: 560px) {
+  .pdf-static-paper-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .pdf-static-paper-actions .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .pdf-static-viewer {
+    height: 68vh;
+    min-height: 460px;
+  }
+
+  .pdf-static-paper-toolbar {
+    padding: 13px;
+  }
+}
+
+
+/* Fixed baseline paper centre: a single route for all of a learner's
+   required baseline PDFs. Assignment IDs stay server-side. */
+
+.baseline-static-card {
+  align-items: center;
+}
+
+.pdf-static-page-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid #e4ebef;
+  border-radius: 9px;
+  color: #536477;
+  background: #f8fafb;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.pdf-static-page-count span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #001f54;
+}
+
+.pdf-static-page-count svg {
+  color: #0e79b2;
+}
+
+.pdf-static-assessment-heading {
+  padding: 19px 19px 0;
+}
+
+.pdf-static-assessment-heading .eyebrow {
+  margin: 0 0 7px;
+}
+
+.pdf-static-assessment-heading h2 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 19px;
+  letter-spacing: -.025em;
+}
+
+.pdf-static-assessment-heading .muted {
+  margin: 7px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.pdf-static-paper-card > .pdf-static-details {
+  margin: 16px 19px;
+  border: 1px solid #edf0f2;
+  border-radius: 10px;
+  background: #fbfcfd;
+}
+
+.pdf-static-paper-card > .pdf-static-instructions {
+  margin: 0 19px 16px;
+  border: 1px solid #f0e7d7;
+  border-radius: 9px;
+}
+
+.pdf-static-paper-card > .pdf-static-paper-toolbar {
+  margin-top: 0;
+}
+
+@media (max-width: 800px) {
+  .baseline-static-card {
+    align-items: flex-start;
+  }
+
+  .baseline-static-card > .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .pdf-static-page-count {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pdf-static-assessment-heading {
+    padding: 14px 13px 0;
+  }
+
+  .pdf-static-paper-card > .pdf-static-details {
+    margin: 13px;
+  }
+
+  .pdf-static-paper-card > .pdf-static-instructions {
+    margin: 0 13px 13px;
+  }
+}
