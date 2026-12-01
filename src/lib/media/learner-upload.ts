@@ -87,9 +87,12 @@ export async function uploadLearnerSubmissionFile({
   }
 
   const storage = createBrowserStorageClient();
+  const uploadBody = file.type === mimeType
+    ? file
+    : new File([file], file.name, { type: mimeType, lastModified: file.lastModified });
   const { error: storageError } = await storage.storage
     .from("learner-submissions")
-    .uploadToSignedUrl(ticket.upload.path, ticket.upload.token, file, {
+    .uploadToSignedUrl(ticket.upload.path, ticket.upload.token, uploadBody, {
       contentType: mimeType,
       cacheControl: "60",
     });
