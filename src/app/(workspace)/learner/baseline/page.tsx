@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -68,7 +69,7 @@ export default async function BaselinePage() {
     .from("learner_assignments")
     .select("id, due_at, status, assessments!inner(id, title, description, kind, duration_minutes, subject, status, delivery_mode)")
     .eq("learner_id", learner.id)
-    .in("status", ["assigned", "in_progress", "overdue", "submitted", "graded", "returned"])
+    .in("status", ["assigned", "in_progress", "overdue", "submitted", "graded"])
     .order("assigned_at", { ascending: true });
 
   const assignments = (rows ?? []) as unknown as AssignmentRecord[];
@@ -81,10 +82,6 @@ export default async function BaselinePage() {
 
   const baseline = papers.filter((paper) => paper.assessment.kind === "baseline");
   const otherPapers = papers.filter((paper) => paper.assessment.kind !== "baseline");
-  const activeBaseline = baseline.filter(({ assignment }) =>
-    ["assigned", "in_progress", "overdue"].includes(assignment.status)
-  );
-
   return (
     <div className="page-enter learner-page">
       <div className="page-heading">
@@ -118,7 +115,7 @@ export default async function BaselinePage() {
       ) : baseline.length ? (
         <section className="baseline-assignment-list">
           {baseline.map(({ assignment, assessment }) => {
-            const completed = ["submitted", "graded", "returned"].includes(assignment.status);
+            const completed = ["submitted", "graded"].includes(assignment.status);
             const inProgress = assignment.status === "in_progress";
             return (
               <article className="surface-card assignment-card baseline-static-card" key={assignment.id}>
