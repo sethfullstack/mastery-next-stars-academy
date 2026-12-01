@@ -74,7 +74,7 @@ export async function attachAssessmentAsset(
   _previous: AssetState,
   formData: FormData
 ): Promise<AssetState> {
-  const { user } = await requireRole(["admin", "educator"]);
+  await requireRole(["admin", "educator"]);
 
   const assessmentId = String(
     formData.get("assessmentId") ?? ""
