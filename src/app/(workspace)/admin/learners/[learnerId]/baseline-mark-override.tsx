@@ -47,7 +47,7 @@ export function BaselineMarkOverride({
         <input type="hidden" name="learnerId" value={learnerId} />
         <div className="form-grid">
           <div className="form-field">
-            <label htmlFor="baselineRawScore">Learner's baseline mark</label>
+            <label htmlFor="baselineRawScore">Learner&apos;s baseline mark</label>
             <input className="text-input" id="baselineRawScore" name="rawScore" type="number" min="0" step="0.01" defaultValue={existingMark?.raw_score ?? ""} placeholder="e.g. 72" required />
           </div>
           <div className="form-field">
