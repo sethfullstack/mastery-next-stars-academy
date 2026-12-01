@@ -9,7 +9,7 @@ export type AssessmentOption = { id: string; title: string; kind: string; subjec
 export type LearnerOption = { id: string; learner_name: string; learner_code: string; grade: number };
 const initialState: AssignState = {};
 
-export function AssignmentForm({ assessments, learners }: { assessments: AssessmentOption[]; learners: LearnerOption[] }) {
+export function AssignmentForm({ assessments, learners, initialAssessmentId }: { assessments: AssessmentOption[]; learners: LearnerOption[]; initialAssessmentId?: string }) {
   const [state, action] = useActionState(assignAssessment, initialState);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
@@ -18,10 +18,10 @@ export function AssignmentForm({ assessments, learners }: { assessments: Assessm
   const minimumDueAt = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
   return (
-    <form action={action} className="surface-card assignment-form">
+    <form action={action} id="assignment-form" className="surface-card assignment-form">
       <div className="form-section-heading"><span className="step-number">02</span><div><h2>Assign to learners</h2><p>Choose a published assessment and the learner accounts that should receive it.</p></div></div>
       <div className="form-grid">
-        <div className="form-field form-field-full"><label htmlFor="assessmentId">Published assessment</label><select className="text-input" name="assessmentId" id="assessmentId" defaultValue="" required><option value="" disabled>Select an assessment</option>{assessments.map((assessment) => <option value={assessment.id} key={assessment.id}>{assessment.title} · {assessment.kind.replaceAll("_", " ")}{assessment.subject ? ` · ${assessment.subject}` : ""}</option>)}</select></div>
+        <div className="form-field form-field-full"><label htmlFor="assessmentId">Published assessment</label><select className="text-input" name="assessmentId" id="assessmentId" defaultValue={initialAssessmentId ?? ""} required><option value="" disabled>Select an assessment</option>{assessments.map((assessment) => <option value={assessment.id} key={assessment.id}>{assessment.title} · {assessment.kind.replaceAll("_", " ")}{assessment.subject ? ` · ${assessment.subject}` : ""}</option>)}</select></div>
         <div className="form-field"><label htmlFor="dueAt">Due date (optional)</label><input className="text-input" id="dueAt" name="dueAt" type="datetime-local" min={minimumDueAt} /></div>
       </div>
       <div className="learner-picker-heading"><div><label>Learners <span>({selected.length} selected)</span></label><p>Select the learners who should receive this assessment.</p></div><div className="learner-search"><Search size={14} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or ID" aria-label="Search learners" /></div></div>
