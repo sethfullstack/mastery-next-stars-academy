@@ -94,7 +94,7 @@ export default async function LearnerAssessmentPage({
   params: Promise<{ assignmentId: string }>;
 }) {
   const { assignmentId } = await params;
-  if (!/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(assignmentId)) notFound();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(assignmentId)) notFound();
 
   const { user } = await requireRole(["learner"]);
   const supabase = await createClient();
