@@ -431,7 +431,7 @@ export default async function LearnerAssessmentPage({
           paperName={assessment.paper_original_filename ?? "Assessment paper.pdf"}
           paperUrl={paperUrl}
           submissionId={submission.id}
-          deadlineAt={submission.deadline_at}
+          suggestedDurationMinutes={assessment.duration_minutes}
           existingFiles={existingFiles.map((file) => ({
             id: file.id,
             original_filename: file.original_filename,
@@ -513,7 +513,7 @@ export default async function LearnerAssessmentPage({
         subject={assessment.subject}
         kind={assessment.kind}
         submissionId={submission.id}
-        deadlineAt={submission.deadline_at}
+        suggestedDurationMinutes={assessment.duration_minutes}
         questions={questions}
         savedAnswers={savedAnswers}
         existingFiles={(fileRows ?? []).map((file) => ({

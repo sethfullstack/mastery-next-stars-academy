@@ -135,7 +135,7 @@ export function PdfAssessmentForm() {
 
           <div className="form-field">
             <label htmlFor="durationMinutes">
-              Time limit (minutes)
+              Suggested time (minutes)
             </label>
             <input
               className="text-input"

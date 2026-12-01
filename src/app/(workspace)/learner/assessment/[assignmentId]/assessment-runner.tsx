@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Clock3, FileUp, Save, Send } from "lucide-react";
+import { uploadLearnerSubmissionFile } from "@/lib/media/learner-upload";
 import { saveAssessmentAnswer, submitAssessment } from "./actions";
 
 type Option = { id: string; option_text: string; position: number };
@@ -20,19 +21,12 @@ type Question = {
 type SavedFile = { id: string; original_filename: string; question_id: string | null };
 type AnswerValue = string | string[] | { optionId: string };
 
-function formatTime(seconds: number) {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return [h > 0 ? String(h).padStart(2, "0") : null, String(m).padStart(2, "0"), String(s).padStart(2, "0")].filter(Boolean).join(":");
-}
-
 export function AssessmentRunner({
   title,
   subject,
   kind,
   submissionId,
-  deadlineAt,
+  suggestedDurationMinutes,
   questions,
   savedAnswers,
   existingFiles,
@@ -41,7 +35,7 @@ export function AssessmentRunner({
   subject: string | null;
   kind: string;
   submissionId: string;
-  deadlineAt: string | null;
+  suggestedDurationMinutes: number | null;
   questions: Question[];
   savedAnswers: Record<string, AnswerValue>;
   existingFiles: SavedFile[];
@@ -53,7 +47,6 @@ export function AssessmentRunner({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [uploadingQuestion, setUploadingQuestion] = useState<string | null>(null);
   const [files, setFiles] = useState<SavedFile[]>(existingFiles);
-  const [remaining, setRemaining] = useState<number | null>(() => deadlineAt ? Math.max(0, Math.floor((new Date(deadlineAt).getTime() - Date.now()) / 1000)) : null);
   const [isSaving, startSave] = useTransition();
   const [isSubmitting, startSubmit] = useTransition();
   const submittedRef = useRef(false);
@@ -66,14 +59,14 @@ export function AssessmentRunner({
   }, [answers, files]);
   const progress = questions.length ? Math.round((answeredCount / questions.length) * 100) : 0;
 
-  const submitNow = useCallback((automatic = false) => {
+  const submitNow = useCallback(() => {
     if (submittedRef.current || isSubmitting) return;
     submittedRef.current = true;
     dirtyAnswersRef.current = {};
     startSubmit(async () => {
       // Flush the latest local state before the final submit request.
       const saveOutcomes = await Promise.all(Object.entries(answers).map(([questionId, answer]) => saveAssessmentAnswer(submissionId, questionId, answer)));
-      const unexpectedSaveFailure = saveOutcomes.find((outcome) => !outcome.ok && !outcome.error?.toLowerCase().includes("time has expired"));
+      const unexpectedSaveFailure = saveOutcomes.find((outcome) => !outcome.ok);
       if (unexpectedSaveFailure) {
         submittedRef.current = false;
         setSaveError(unexpectedSaveFailure.error ?? "Your latest answers could not be saved. Check your connection and try again.");
@@ -85,31 +78,10 @@ export function AssessmentRunner({
         router.refresh();
       } else {
         submittedRef.current = false;
-        setSaveError(result.error ?? (automatic ? "Time is up, but the submission could not be sent. Please try again." : "The submission could not be sent."));
+        setSaveError(result.error ?? "The submission could not be sent. Please try again.");
       }
     });
   }, [answers, isSubmitting, kind, router, submissionId]);
-
-  useEffect(() => {
-    if (!deadlineAt) return;
-    const timer = window.setInterval(() => {
-      setRemaining((current) => {
-        if (current === null) {
-          return Math.max(0, Math.floor((new Date(deadlineAt).getTime() - Date.now()) / 1000));
-        }
-        if (current <= 1) {
-          window.clearInterval(timer);
-          return 0;
-        }
-        return current - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [deadlineAt]);
-
-  useEffect(() => {
-    if (remaining === 0) submitNow(true);
-  }, [remaining, submitNow]);
 
   const updateAnswer = (questionId: string, value: AnswerValue) => {
     dirtyAnswersRef.current[questionId] = value;
@@ -139,13 +111,12 @@ export function AssessmentRunner({
     setUploadingQuestion(questionId);
     setSaveError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("questionId", questionId);
-      const response = await fetch(`/api/submissions/${submissionId}/files`, { method: "POST", body: formData });
-      const payload = await response.json() as { file?: SavedFile; error?: string };
-      if (!response.ok || !payload.file) throw new Error(payload.error || "Upload failed.");
-      setFiles((previous) => [...previous, payload.file!]);
+      const uploaded = await uploadLearnerSubmissionFile({
+        submissionId,
+        file,
+        questionId,
+      });
+      setFiles((previous) => [...previous, uploaded]);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "The file could not be uploaded.");
     } finally {
@@ -159,7 +130,7 @@ export function AssessmentRunner({
 
   return (
     <div className="assessment-runner page-enter">
-      <header className="assessment-topline"><div><p className="eyebrow">{subject || kind.replaceAll("_", " ").toUpperCase()}</p><h1>{title}</h1><p>Show your reasoning. Your written workings can be attached to the relevant question.</p></div><div className={`timer-card ${remaining !== null && remaining < 300 ? "timer-warning" : ""}`}><Clock3 size={18} /><span><small>TIME REMAINING</small><strong>{remaining === null ? "UNTIMED" : formatTime(remaining)}</strong></span></div></header>
+      <header className="assessment-topline"><div><p className="eyebrow">{subject || kind.replaceAll("_", " ").toUpperCase()}</p><h1>{title}</h1><p>Show your reasoning. Your written workings can be attached to the relevant question.</p></div><div className="timer-card"><Clock3 size={18} /><span><small>SUGGESTED TIME</small><strong>{suggestedDurationMinutes ? `${suggestedDurationMinutes} min` : "No time suggestion"}</strong></span></div></header>
       <div className="assessment-progress-row"><div className="assessment-progress-track"><span style={{ width: `${progress}%` }} /></div><small>{answeredCount} / {questions.length} answered or files attached</small></div>
       <div className="assessment-layout">
         <aside className="question-index surface-card"><p className="eyebrow">QUESTIONS</p><div className="question-index-grid">{questions.map((question, index) => <button type="button" key={question.id} className={`question-index-button ${activeIndex === index ? "active" : ""} ${answers[question.id] !== undefined || files.some((f) => f.question_id === question.id) ? "answered" : ""}`} onClick={() => setActiveIndex(index)}>{index + 1}</button>)}</div><div className="save-state">{isSaving ? <><span className="saving-dot" /> Saving your work…</> : savedAt ? <><Check size={13} /> Saved {savedAt.toLocaleTimeString("en-ZA", { hour: "2-digit", minute: "2-digit" })}</> : "Answers save automatically"}</div></aside>
@@ -183,12 +154,13 @@ export function AssessmentRunner({
           ) : null}
           {currentQuestion.kind === "short_answer" ? <input className="text-input assessment-short-answer" value={(answers[currentQuestion.id] as string | undefined) ?? ""} onChange={(event) => updateAnswer(currentQuestion.id, event.target.value)} placeholder="Enter your answer" /> : null}
           {currentQuestion.kind === "long_answer" ? <textarea className="text-input assessment-long-answer" value={(answers[currentQuestion.id] as string | undefined) ?? ""} onChange={(event) => updateAnswer(currentQuestion.id, event.target.value)} placeholder="Write your answer clearly. Include reasoning where required." /> : null}
-          {currentQuestion.kind === "file_upload" ? <div className="file-upload-zone"><FileUp size={22} /><strong>Upload your written workings</strong><p>PDF, JPG or PNG · Maximum 20 MB per file</p><label className="button button-secondary button-small">{uploadingQuestion === currentQuestion.id ? "Uploading…" : "Choose file"}<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden disabled={uploadingQuestion === currentQuestion.id} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(currentQuestion.id, file); event.currentTarget.value = ""; }} /></label>{files.filter((file) => file.question_id === currentQuestion.id).map((file) => <div className="uploaded-file" key={file.id}><Check size={14} />{file.original_filename}</div>)}</div> : null}
+          {currentQuestion.kind === "file_upload" ? <div className="file-upload-zone"><FileUp size={22} /><strong>Upload your written workings</strong><p>PDF, JPG or PNG · Maximum 20 MB per file</p><label className="button button-secondary button-small">{uploadingQuestion === currentQuestion.id ? "Uploading…" : "Choose file"}<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden disabled={uploadingQuestion !== null} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(currentQuestion.id, file); event.currentTarget.value = ""; }} /></label>{files.filter((file) => file.question_id === currentQuestion.id).map((file) => <div className="uploaded-file" key={file.id}><Check size={14} />{file.original_filename}</div>)}</div> : null}
           {currentQuestion.kind !== "file_upload" ? (
-            <div className="optional-working"><span><FileUp size={15} /> Need to show handwritten working?</span><label className="text-link file-link">Attach working<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(currentQuestion.id, file); event.currentTarget.value = ""; }} /></label>{files.filter((file) => file.question_id === currentQuestion.id).map((file) => <small key={file.id}>{file.original_filename}</small>)}</div>
+            <div className="optional-working"><span><FileUp size={15} /> Need to show handwritten working?</span><label className="text-link file-link">{uploadingQuestion === currentQuestion.id ? "Uploading…" : "Attach working"}<input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden disabled={uploadingQuestion !== null} onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadFile(currentQuestion.id, file); event.currentTarget.value = ""; }} /></label>{files.filter((file) => file.question_id === currentQuestion.id).map((file) => <small key={file.id}>{file.original_filename}</small>)}</div>
           ) : null}
+          {uploadingQuestion !== null ? <div className="notice notice-info" role="status">Uploading and verifying your working securely…</div> : null}
           {saveError ? <div className="notice notice-error assessment-error" role="alert">{saveError}</div> : null}
-          <div className="question-navigation"><button className="button button-secondary" type="button" disabled={activeIndex === 0} onClick={() => setActiveIndex((value) => value - 1)}><ArrowLeft size={15} /> Previous</button><div>{activeIndex < questions.length - 1 ? <button className="button button-primary" type="button" onClick={() => setActiveIndex((value) => value + 1)}>Next question <ArrowRight size={15} /></button> : <button className="button button-primary" type="button" disabled={isSubmitting || isSaving || uploadingQuestion !== null} onClick={() => { if (window.confirm("Submit this assessment? You will not be able to change your answers afterwards.")) submitNow(false); }}><Send size={15} /> {isSubmitting ? "Submitting…" : "Submit assessment"}</button>}</div></div>
+          <div className="question-navigation"><button className="button button-secondary" type="button" disabled={activeIndex === 0} onClick={() => setActiveIndex((value) => value - 1)}><ArrowLeft size={15} /> Previous</button><div>{activeIndex < questions.length - 1 ? <button className="button button-primary" type="button" onClick={() => setActiveIndex((value) => value + 1)}>Next question <ArrowRight size={15} /></button> : <button className="button button-primary" type="button" disabled={isSubmitting || isSaving || uploadingQuestion !== null} onClick={() => { if (window.confirm("Submit this assessment? You will not be able to change your answers afterwards.")) submitNow(); }}><Send size={15} /> {isSubmitting ? "Submitting…" : "Submit assessment"}</button>}</div></div>
         </section>
       </div>
       <div className="assessment-footer-note"><Save size={14} /> Keep this page open until your submission is confirmed. Your written uploads are attached to this assessment attempt.</div>

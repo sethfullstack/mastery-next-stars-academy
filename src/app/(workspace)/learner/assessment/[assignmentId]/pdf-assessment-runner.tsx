@@ -2,7 +2,6 @@
 "use client";
 
 import {
-  useEffect,
   useMemo,
   useState,
   useTransition,
@@ -23,6 +22,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { uploadLearnerSubmissionFile } from "@/lib/media/learner-upload";
 import { submitAssessment } from "./actions";
 
 export type LearnerSubmissionFile = {
@@ -42,13 +42,8 @@ type Props = {
   paperName: string;
   paperUrl: string;
   submissionId: string;
-  deadlineAt: string | null;
+  suggestedDurationMinutes: number | null;
   existingFiles: LearnerSubmissionFile[];
-};
-
-type UploadResponse = {
-  file?: LearnerSubmissionFile;
-  error?: string;
 };
 
 type ProcessedImage = {
@@ -58,6 +53,7 @@ type ProcessedImage = {
 };
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_ANSWER_PDFS = 5;
 const MAX_IMAGES = 15;
 const MAX_TOTAL_IMAGE_BYTES = 60 * 1024 * 1024;
 const MAX_IMAGE_DIMENSION = 2200;
@@ -67,16 +63,6 @@ const ALLOWED_IMAGE_TYPES = [
   "image/png",
   "image/webp",
 ];
-
-function formatTime(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remaining = seconds % 60;
-
-  return [hours, minutes, remaining]
-    .map((value) => String(value).padStart(2, "0"))
-    .join(":");
-}
 
 /**
  * Converts one selected photograph into a compressed JPEG.
@@ -286,40 +272,10 @@ export function PdfAssessmentRunner(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(() =>
-    props.deadlineAt
-      ? Math.max(0, Math.floor((new Date(props.deadlineAt).getTime() - Date.now()) / 1000))
-      : null
-  );
-
   const [busySubmit, startTransition] = useTransition();
 
   const locked = busyUpload || converting || busySubmit;
-
-  useEffect(() => {
-    if (!props.deadlineAt) return;
-
-    const updateTimer = () => {
-      const seconds = Math.max(
-        0,
-        Math.floor(
-          (
-            new Date(props.deadlineAt as string).getTime() -
-            Date.now()
-          ) / 1000
-        )
-      );
-
-      setRemainingSeconds(seconds);
-    };
-
-    const timer = window.setInterval(updateTimer, 1000);
-
-    return () => window.clearInterval(timer);
-  }, [props.deadlineAt]);
-
-  const expired =
-    remainingSeconds !== null && remainingSeconds <= 0;
+  const uploadLimitReached = files.length >= MAX_ANSWER_PDFS;
 
   const uploadedTotal = useMemo(
     () =>
@@ -337,6 +293,10 @@ export function PdfAssessmentRunner(props: Props) {
    * use exactly the same secure upload route.
    */
   async function uploadAnswerPdf(file: File) {
+    if (uploadLimitReached) {
+      throw new Error(`You can upload a maximum of ${MAX_ANSWER_PDFS} answer PDFs.`);
+    }
+
     if (!file.name.toLowerCase().endsWith(".pdf")) {
       throw new Error("Choose a file with a .pdf extension.");
     }
@@ -357,33 +317,14 @@ export function PdfAssessmentRunner(props: Props) {
       throw new Error("The selected file is not a valid PDF.");
     }
 
-    const body = new FormData();
+    const uploaded = await uploadLearnerSubmissionFile({
+      submissionId: props.submissionId,
+      file,
+      questionId: null,
+    });
 
-    body.append("file", file);
-
-    const response = await fetch(
-      `/api/submissions/${props.submissionId}/files`,
-      {
-        method: "POST",
-        body,
-      }
-    );
-
-    const payload =
-      (await response.json()) as UploadResponse;
-
-    if (!response.ok || !payload.file) {
-      throw new Error(
-        payload.error ?? "The PDF could not be uploaded."
-      );
-    }
-
-    setFiles((previous) => [
-      ...previous,
-      payload.file as LearnerSubmissionFile,
-    ]);
-
-    return payload.file;
+    setFiles((previous) => [...previous, uploaded]);
+    return uploaded;
   }
 
   /**
@@ -394,11 +335,6 @@ export function PdfAssessmentRunner(props: Props) {
 
     setError(null);
     setNotice(null);
-
-    if (expired) {
-      setError("The assessment deadline has passed.");
-      return;
-    }
 
     setBusyUpload(true);
 
@@ -425,11 +361,6 @@ export function PdfAssessmentRunner(props: Props) {
 
     setError(null);
     setNotice(null);
-
-    if (expired) {
-      setError("The assessment deadline has passed.");
-      return;
-    }
 
     setConverting(true);
 
@@ -521,15 +452,15 @@ export function PdfAssessmentRunner(props: Props) {
 
           <span>
             <strong>
-              {remainingSeconds === null
-                ? "—"
-                : formatTime(remainingSeconds)}
+              {props.suggestedDurationMinutes
+                ? `${props.suggestedDurationMinutes} min`
+                : "—"}
             </strong>
 
             <small>
-              {remainingSeconds === null
-                ? "UNTIMED"
-                : "TIME REMAINING"}
+              {props.suggestedDurationMinutes
+                ? "SUGGESTED TIME"
+                : "NO TIME SUGGESTION"}
             </small>
           </span>
         </div>
@@ -614,19 +545,19 @@ export function PdfAssessmentRunner(props: Props) {
 
               <label
                 className={`resource-dropzone pdf-answer-dropzone ${
-                  locked || expired ? "is-disabled" : ""
+                  locked || uploadLimitReached ? "is-disabled" : ""
                 }`}
                 htmlFor="answerPdf"
               >
                 <FileUp size={23} />
-                <strong>Choose your answer PDF</strong>
+                <strong>{busyUpload ? "Uploading and verifying..." : "Choose your answer PDF"}</strong>
                 <span>PDF only · Maximum 20 MB</span>
 
                 <input
                   id="answerPdf"
                   type="file"
                   accept="application/pdf,.pdf"
-                  disabled={locked || expired}
+                  disabled={locked || uploadLimitReached}
                   onChange={(event) => {
                     const file =
                       event.currentTarget.files?.[0];
@@ -637,6 +568,13 @@ export function PdfAssessmentRunner(props: Props) {
                   }}
                 />
               </label>
+
+              {busyUpload ? (
+                <div className="pdf-conversion-progress" role="status">
+                  <span className="conversion-spinner" />
+                  <span>Uploading your answer PDF securely and verifying the file…</span>
+                </div>
+              ) : null}
             </div>
 
             {/* OPTION 2: IMAGE TO PDF */}
@@ -650,7 +588,7 @@ export function PdfAssessmentRunner(props: Props) {
 
               <label
                 className={`resource-dropzone pdf-answer-dropzone image-upload-zone ${
-                  locked || expired ? "is-disabled" : ""
+                  locked || uploadLimitReached ? "is-disabled" : ""
                 }`}
                 htmlFor="answerImages"
               >
@@ -675,7 +613,7 @@ export function PdfAssessmentRunner(props: Props) {
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   multiple
-                  disabled={locked || expired}
+                  disabled={locked || uploadLimitReached}
                   onChange={(event) => {
                     const selectedImages = Array.from(
                       event.currentTarget.files ?? []
@@ -764,6 +702,12 @@ export function PdfAssessmentRunner(props: Props) {
               </div>
             )}
 
+            {uploadLimitReached ? (
+              <p className="image-to-pdf-note" role="status">
+                You have reached the limit of {MAX_ANSWER_PDFS} answer PDFs for this submission.
+              </p>
+            ) : null}
+
             {/* ERRORS AND STATUS */}
 
             {error ? (
@@ -786,13 +730,6 @@ export function PdfAssessmentRunner(props: Props) {
               </div>
             ) : null}
 
-            {expired ? (
-              <div className="notice notice-error">
-                The assessment deadline has passed.
-                Contact the academy if you need assistance.
-              </div>
-            ) : null}
-
             {/* FINAL SUBMISSION */}
 
             <div className="pdf-submit-footer">
@@ -809,7 +746,6 @@ export function PdfAssessmentRunner(props: Props) {
                 onClick={handleSubmit}
                 disabled={
                   locked ||
-                  expired ||
                   files.length === 0
                 }
               >

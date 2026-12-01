@@ -128,7 +128,7 @@ export default async function BaselinePage() {
                   <p>{assessment.description ?? "Your initial academic baseline."}</p>
                   <div className="assignment-meta">
                     {assessment.subject ? <span>{assessment.subject}</span> : null}
-                    {assessment.duration_minutes ? <span><Clock3 size={13} /> {assessment.duration_minutes} minutes</span> : null}
+                    {assessment.duration_minutes ? <span><Clock3 size={13} /> Suggested: {assessment.duration_minutes} minutes</span> : null}
                     <span><CalendarClock size={13} /> Due: {displayDeadline(assignment.due_at)}</span>
                     <span className={`status-chip status-${assignment.status}`}>{assignment.status.replaceAll("_", " ")}</span>
                   </div>
