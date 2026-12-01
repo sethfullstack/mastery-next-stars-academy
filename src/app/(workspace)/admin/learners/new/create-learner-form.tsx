@@ -43,7 +43,7 @@ export function CreateLearnerForm() {
         <div>
           <h2>Parent / guardian details</h2>
           <p>
-            Contact information associated with the learner's enrolment.
+            Contact information associated with the learner&apos;s enrolment.
           </p>
         </div>
       </div>
@@ -103,7 +103,7 @@ export function CreateLearnerForm() {
         <div>
           <h2>Learner details</h2>
           <p>
-            Configure the learner's academic profile and programme.
+            Configure the learner&apos;s academic profile and programme.
           </p>
         </div>
       </div>
@@ -137,7 +137,7 @@ export function CreateLearnerForm() {
           />
 
           <small>
-            Used as the account's authentication email.
+            Used as the account&apos;s authentication email.
             MASTERY will not send an email.
           </small>
         </div>

@@ -6,7 +6,8 @@ import { signOut } from "@/components/shell/workspace-actions";
 const navigation = {
   admin: [
     { href: "/admin", label: "Overview", icon: LayoutDashboard },
-    { href: "/admin/learners/new", label: "Create learner", icon: Users },
+    { href: "/admin/learners", label: "Learners", icon: Users },
+    { href: "/admin/learners/new", label: "Create learner", icon: GraduationCap },
     { href: "/admin/assessments", label: "Assessments", icon: ClipboardList },
     { href: "/admin/marking", label: "Marking", icon: ClipboardCheck },
     { href: "/admin/resources", label: "Resources", icon: FileText },

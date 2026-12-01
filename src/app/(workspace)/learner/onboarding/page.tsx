@@ -16,7 +16,7 @@ export default async function OnboardingPage() {
   return (
     <div className="page-enter onboarding-page">
       <div className="onboarding-progress"><span className="progress-step progress-step-active">1</span><span className="progress-line" /><span className="progress-step">2</span><small>LEARNING PROFILE <b>→</b> BASELINE ASSESSMENT</small></div>
-      <div className="page-heading"><p className="eyebrow">YOUR LEARNING JOURNEY · STEP 1 OF 2</p><h1>Let's get to know how you learn.</h1><p className="muted">Welcome, {learner.learner_name.split(" ")[0]}. A few questions will help us make your learning experience more useful and relevant.</p></div>
+      <div className="page-heading"><p className="eyebrow">YOUR LEARNING JOURNEY · STEP 1 OF 2</p><h1>Let&apos;s get to know how you learn.</h1><p className="muted">Welcome, {learner.learner_name.split(" ")[0]}. A few questions will help us make your learning experience more useful and relevant.</p></div>
       <OnboardingForm />
     </div>
   );

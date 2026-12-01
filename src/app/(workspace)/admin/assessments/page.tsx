@@ -1,7 +1,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardList, FilePlus2, Plus } from "lucide-react";
+import { ClipboardList, FilePlus2, ListChecks, Plus } from "lucide-react";
 
 import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
@@ -9,8 +9,11 @@ import { AssignmentForm } from "./assignment-form";
 
 export const metadata: Metadata = { title: "Assessments" };
 
-export default async function AssessmentsPage() {
+export default async function AssessmentsPage({ searchParams }: { searchParams: Promise<{ assessment?: string }> }) {
   await requireRole(["admin", "educator"]);
+
+  const params = await searchParams;
+  const requestedAssessmentId = params.assessment && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.assessment) ? params.assessment : undefined;
 
   const supabase = await createClient();
 
@@ -39,8 +42,6 @@ export default async function AssessmentsPage() {
       .from("assessments")
       .select("id, title, kind, subject, grade, delivery_mode, paper_object_path")
       .eq("status", "published")
-      .eq("delivery_mode", "pdf")
-      .not("paper_object_path", "is", null)
       .order("created_at", { ascending: false }),
 
     supabase
@@ -59,8 +60,8 @@ export default async function AssessmentsPage() {
           <p className="eyebrow">ASSESSMENT LIBRARY</p>
           <h1>Assessments</h1>
           <p className="muted">
-            Upload question papers, assign PDF assessments
-            and review learner answer scripts.
+            Create online or PDF assessments, assign them to learners
+            and review each submission.
           </p>
         </div>
 
@@ -70,6 +71,9 @@ export default async function AssessmentsPage() {
         >
           <Plus size={17} />
           Upload assessment PDF
+        </Link>
+        <Link className="button button-secondary" href="/admin/assessments/new/questions">
+          <ListChecks size={16} /> Build online assessment
         </Link>
       </div>
 
@@ -102,9 +106,9 @@ export default async function AssessmentsPage() {
                 {assessments.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <span className="table-primary">
+                      <Link className="table-primary learner-directory-link" href={`/admin/assessments?assessment=${item.id}#assignment-form`}>
                         {item.title}
-                      </span>
+                      </Link>
                       <small>
                         {new Date(item.created_at).toLocaleDateString("en-ZA")}
                       </small>
@@ -120,7 +124,7 @@ export default async function AssessmentsPage() {
                         </span>
                       ) : (
                         <span className="muted">
-                          Legacy questions
+                          Online questions
                         </span>
                       )}
                     </td>
@@ -147,7 +151,7 @@ export default async function AssessmentsPage() {
               <ClipboardList size={24} />
             </span>
             <strong>Your assessment library is ready</strong>
-            <p>Upload your first question paper as a PDF.</p>
+            <p>Create your first PDF paper or online question assessment.</p>
             <Link
               className="button button-secondary button-small"
               href="/admin/assessments/new"
@@ -162,10 +166,10 @@ export default async function AssessmentsPage() {
       <div className="assignment-section-heading">
         <div>
           <p className="eyebrow">DISTRIBUTION</p>
-          <h2>Assign PDF assessments</h2>
+          <h2>Assign assessments</h2>
           <p className="muted">
-            Select published PDF papers and the learners
-            who should receive them.
+            Select a published assessment and the learners
+            who should receive it.
           </p>
         </div>
       </div>
@@ -173,6 +177,7 @@ export default async function AssessmentsPage() {
       <AssignmentForm
         assessments={published ?? []}
         learners={learners ?? []}
+        initialAssessmentId={published?.some((item) => item.id === requestedAssessmentId) ? requestedAssessmentId : undefined}
       />
 
     </div>

@@ -54,7 +54,7 @@ export function PdfMarkingForm({
         </div>
 
         <p>
-          Assess the learner's full written submission
+          Assess the learner&apos;s full written submission
           and record the overall result.
         </p>
       </div>

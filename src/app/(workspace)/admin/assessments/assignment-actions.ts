@@ -98,14 +98,25 @@ export async function assignAssessment(
     return { error: "Assessment not found or inaccessible." };
   }
 
-  if (
-    assessment.status !== "published" ||
-    assessment.delivery_mode !== "pdf" ||
-    !assessment.paper_object_path
-  ) {
-    return {
-      error: "Only published PDF assessments can be assigned.",
-    };
+  if (assessment.status !== "published") {
+    return { error: "Only published assessments can be assigned." };
+  }
+
+  if (assessment.delivery_mode === "pdf" && !assessment.paper_object_path) {
+    return { error: "This PDF assessment is missing its uploaded question paper." };
+  }
+
+  if (assessment.delivery_mode === "questions") {
+    const { count, error: questionCountError } = await supabase
+      .from("assessment_questions")
+      .select("id", { count: "exact", head: true })
+      .eq("assessment_id", assessment.id);
+
+    if (questionCountError || !count) {
+      return { error: "This online assessment needs at least one question before it can be assigned." };
+    }
+  } else if (assessment.delivery_mode !== "pdf") {
+    return { error: "This assessment uses an unsupported delivery format." };
   }
 
   // 2. Retrieve active learner accounts.
@@ -135,7 +146,7 @@ export async function assignAssessment(
     )
   ) {
     return {
-      error: `This paper is intended for Grade ${assessment.grade}.`,
+      error: `This assessment is intended for Grade ${assessment.grade}.`,
     };
   }
 

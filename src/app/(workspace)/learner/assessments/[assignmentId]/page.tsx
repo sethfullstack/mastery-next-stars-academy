@@ -1,22 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import {
-  ArrowLeft,
-  Download,
-  ExternalLink,
-  FileText,
-  Clock3,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, ShieldCheck } from "lucide-react";
 
 import { requireRole } from "@/lib/auth/guards";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { AssessmentRunner } from "../../assessment/[assignmentId]/assessment-runner";
+import { PdfAssessmentRunner } from "../../assessment/[assignmentId]/pdf-assessment-runner";
 
-export const metadata: Metadata = {
-  title: "Assessment paper",
-};
+export const metadata: Metadata = { title: "Assessment" };
 
 type AssessmentRecord = {
   id: string;
@@ -26,7 +19,7 @@ type AssessmentRecord = {
   subject: string | null;
   kind: string;
   status: string;
-  delivery_mode: string;
+  delivery_mode: "pdf" | "questions";
   paper_object_path: string | null;
   paper_original_filename: string | null;
   duration_minutes: number | null;
@@ -42,34 +35,83 @@ type AssignmentRecord = {
   assessments: AssessmentRecord | AssessmentRecord[] | null;
 };
 
+type QuestionOption = { id: string; option_text: string; position: number };
+type QuestionRecord = {
+  id: string;
+  position: number;
+  kind: "single_choice" | "multiple_choice" | "ordering" | "short_answer" | "long_answer" | "file_upload";
+  prompt: string;
+  marks: number;
+  config: Record<string, unknown> | null;
+  media_paths: string[] | null;
+  assessment_question_options: QuestionOption[] | null;
+};
+
+
+function seededShuffle<T>(items: T[], seedText: string): T[] {
+  const shuffled = [...items];
+  let seed = 2166136261;
+  for (let index = 0; index < seedText.length; index += 1) {
+    seed ^= seedText.charCodeAt(index);
+    seed = Math.imul(seed, 16777619);
+  }
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const target = seed % (index + 1);
+    [shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]];
+  }
+  return shuffled;
+}
+
 function formatDate(value: string | null) {
   if (!value) return "No deadline";
-
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "No deadline";
-
   return new Intl.DateTimeFormat("en-ZA", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
+    day: "numeric", month: "long", year: "numeric",
+    hour: "2-digit", minute: "2-digit",
   }).format(date);
 }
 
-/**
- * Static PDF assessment page.
- *
- * An assessment paper is an uploaded document, not an interactive
- * question engine. This page securely resolves the assignment for
- * the signed-in learner and embeds the original PDF in the browser.
- */
-export default async function LearnerAssessmentPaperPage({
+function CompletionPanel({
+  title, kind, status, result,
+}: {
+  title: string;
+  kind: string;
+  status: string;
+  result: { raw_score: number; max_score: number; curved_score: number | null; feedback: string | null; released_at: string | null } | null;
+}) {
+  return (
+    <section className="surface-card waiting-card page-enter">
+      <span className="waiting-icon"><CheckCircle2 size={25} /></span>
+      <p className="eyebrow">{kind.replaceAll("_", " ").toUpperCase()} · SUBMISSION STATUS</p>
+      <h1>{title}</h1>
+      <h2>{status === "graded" ? "Your assessment has been marked." : "Your assessment has been submitted."}</h2>
+      <p>{result?.released_at
+        ? "Your result and feedback have been released by the academy."
+        : "Your work is safely recorded. Your result will appear here once the academy has marked and released it."}</p>
+      {result?.released_at ? (
+        <div className="learner-metric-grid">
+          <article className="learner-metric"><small>RAW MARK</small><strong>{result.raw_score}/{result.max_score}</strong><span>{Math.round((Number(result.raw_score) / Math.max(1, Number(result.max_score))) * 100)}%</span></article>
+          <article className="learner-metric"><small>MODERATED MARK</small><strong>{result.curved_score === null ? "—" : `${result.curved_score}/${result.max_score}`}</strong><span>Original raw mark remains unchanged</span></article>
+        </div>
+      ) : null}
+      {result?.released_at && result.feedback ? (
+        <div className="pdf-static-instructions"><p className="eyebrow">ACADEMY FEEDBACK</p><p>{result.feedback}</p></div>
+      ) : null}
+      <Link className="button button-primary button-small" href="/learner">Return to my learning</Link>
+    </section>
+  );
+}
+
+export default async function LearnerAssessmentPage({
   params,
 }: {
   params: Promise<{ assignmentId: string }>;
 }) {
   const { assignmentId } = await params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(assignmentId)) notFound();
+
   const { user } = await requireRole(["learner"]);
   const supabase = await createClient();
 
@@ -79,223 +121,245 @@ export default async function LearnerAssessmentPaperPage({
     .eq("auth_user_id", user.id)
     .single();
 
-  if (learnerError || !learner) {
-    redirect("/login");
+  if (learnerError || !learner) redirect("/login");
+  if (!learner.onboarding_completed_at) redirect("/learner/onboarding");
+
+  // The assignment must belong to the signed-in learner.
+  const { data: assignmentData, error: assignmentError } = await supabase
+    .from("learner_assignments")
+    .select(`
+      id, assessment_id, learner_id, status, due_at,
+      assessments!inner(
+        id, title, description, instructions, subject, kind, status,
+        delivery_mode, paper_object_path, paper_original_filename,
+        duration_minutes, total_marks
+      )
+    `)
+    .eq("id", assignmentId)
+    .eq("learner_id", learner.id)
+    .single();
+
+  if (assignmentError || !assignmentData || assignmentData.status === "cancelled") notFound();
+
+  const assignment = assignmentData as unknown as AssignmentRecord;
+  const relation = assignment.assessments;
+  const assessment = Array.isArray(relation) ? relation[0] : relation;
+  if (!assessment || assessment.status !== "published") notFound();
+
+  // A completed assignment is read-only. Opening it must not create another attempt.
+  let submission: { id: string; status: string; deadline_at: string | null } | null = null;
+
+  if (["submitted", "graded"].includes(assignment.status)) {
+    const { data: previous } = await supabase
+      .from("assessment_submissions")
+      .select("id, status, deadline_at")
+      .eq("learner_assignment_id", assignment.id)
+      .eq("learner_id", learner.id)
+      .order("attempt_number", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    submission = previous;
   }
 
-  if (!learner.onboarding_completed_at) {
-    redirect("/learner/onboarding");
-  }
+  if (!submission) {
+    const { data: startedId, error: startError } = await supabase.rpc("start_assessment", {
+      p_learner_assignment_id: assignment.id,
+    });
 
-  // Always scope the assignment to the authenticated learner.
-  // The UUID in the URL alone never grants access to a paper.
-  const { data: assignmentData, error: assignmentError } =
-    await supabase
-      .from("learner_assignments")
-      .select(`
-        id,
-        assessment_id,
-        learner_id,
-        status,
-        due_at,
-        assessments!inner(
-          id,
-          title,
-          description,
-          instructions,
-          subject,
-          kind,
-          status,
-          delivery_mode,
-          paper_object_path,
-          paper_original_filename,
-          duration_minutes,
-          total_marks
-        )
-      `)
-      .eq("id", assignmentId)
+    if (startError || typeof startedId !== "string") {
+      return (
+        <div className="page-enter learner-page">
+          <Link className="back-link" href={assessment.kind === "baseline" ? "/learner/baseline" : "/learner"}>
+            <ArrowLeft size={15} /> Back to my learning
+          </Link>
+          <section className="surface-card waiting-card">
+            <span className="waiting-icon"><Clock3 size={25} /></span>
+            <p className="eyebrow">ASSESSMENT NOT AVAILABLE</p>
+            <h2>We could not open this assessment attempt.</h2>
+            <p>{startError?.message ?? "The assessment may not be open yet, or the allowed attempts may have been used."}</p>
+          </section>
+        </div>
+      );
+    }
+
+    const { data: activeSubmission, error: submissionError } = await supabase
+      .from("assessment_submissions")
+      .select("id, status, deadline_at")
+      .eq("id", startedId)
       .eq("learner_id", learner.id)
       .single();
 
-  if (
-    assignmentError ||
-    !assignmentData ||
-    assignmentData.status === "cancelled"
-  ) {
-    notFound();
+    if (submissionError || !activeSubmission) notFound();
+    submission = activeSubmission;
   }
 
-  const assignment = assignmentData as unknown as AssignmentRecord;
-  const assessmentRelation = assignment.assessments;
-  const assessment = Array.isArray(assessmentRelation)
-    ? assessmentRelation[0]
-    : assessmentRelation;
+  if (submission.status !== "in_progress") {
+    const { data: resultData } = await supabase
+      .from("assessment_results")
+      .select("raw_score, max_score, curved_score, feedback, released_at")
+      .eq("submission_id", submission.id)
+      .maybeSingle();
 
-  if (
-    !assessment ||
-    assessment.status !== "published" ||
-    assessment.delivery_mode !== "pdf" ||
-    !assessment.paper_object_path
-  ) {
-    notFound();
-  }
-
-  // The assignment ownership check above uses the learner's authenticated
-  // session. Use the server-only client only to sign this verified object path,
-  // avoiding a dependency on learner-facing Storage SELECT policies.
-  let storageAdmin: ReturnType<typeof createAdminClient>;
-
-  try {
-    storageAdmin = createAdminClient();
-  } catch (error) {
-    console.error("Assessment PDF signing client is not configured:", error);
+    const result = resultData && resultData.released_at ? {
+      raw_score: Number(resultData.raw_score),
+      max_score: Number(resultData.max_score),
+      curved_score: resultData.curved_score === null ? null : Number(resultData.curved_score),
+      feedback: resultData.feedback,
+      released_at: resultData.released_at,
+    } : null;
 
     return (
-      <div className="surface-card waiting-card page-enter">
-        <p className="eyebrow">PDF ACCESS NOT CONFIGURED</p>
-        <h2>The secure paper service is not configured.</h2>
-        <p>
-          The academy needs to add the Supabase server secret to the
-          deployment environment before private assessment PDFs can be opened.
-        </p>
+      <div className="page-enter learner-page">
+        <Link className="back-link" href="/learner"><ArrowLeft size={15} /> Back to my learning</Link>
+        <CompletionPanel title={assessment.title} kind={assessment.kind} status={submission.status} result={result} />
       </div>
     );
   }
 
-  const { data: signedPaper, error: signedPaperError } =
-    await storageAdmin.storage
-      .from("assessment-assets")
-      .createSignedUrl(assessment.paper_object_path, 60 * 60);
+  const { data: existingFileRows } = await supabase
+    .from("submission_files")
+    .select("id, original_filename, size_bytes, uploaded_at, question_id")
+    .eq("submission_id", submission.id)
+    .order("uploaded_at", { ascending: true });
 
-  if (signedPaperError || !signedPaper?.signedUrl) {
+  const existingFiles = existingFileRows ?? [];
+
+  if (assessment.delivery_mode === "pdf") {
+    if (!assessment.paper_object_path) notFound();
+
+    let paperUrl: string | null = null;
+    try {
+      const storageAdmin = createAdminClient();
+      const { data, error } = await storageAdmin.storage
+        .from("assessment-assets")
+        .createSignedUrl(assessment.paper_object_path, 60 * 60);
+      if (!error) paperUrl = data?.signedUrl ?? null;
+    } catch (error) {
+      console.error("Assessment PDF signing client is not configured:", error);
+    }
+
+    if (!paperUrl) {
+      return (
+        <div className="page-enter learner-page">
+          <Link className="back-link" href={assessment.kind === "baseline" ? "/learner/baseline" : "/learner"}>
+            <ArrowLeft size={15} /> Back to my learning
+          </Link>
+          <section className="surface-card waiting-card">
+            <p className="eyebrow">PAPER UNAVAILABLE</p>
+            <h2>Your assignment was found, but its PDF could not be opened.</h2>
+            <p>The academy should check the uploaded PDF and private assessment-assets storage permissions.</p>
+          </section>
+        </div>
+      );
+    }
+
     return (
-      <div className="surface-card waiting-card page-enter">
-        <p className="eyebrow">PAPER UNAVAILABLE</p>
-        <h2>The assessment PDF could not be opened.</h2>
-        <p>
-          Please refresh the page. Contact Next Stars Academy if
-          the problem continues.
-        </p>
+      <div className="page-enter learner-page">
+        <Link className="back-link" href={assessment.kind === "baseline" ? "/learner/baseline" : "/learner"}>
+          <ArrowLeft size={15} /> Back to my learning
+        </Link>
+        <PdfAssessmentRunner
+          title={assessment.title}
+          description={assessment.description}
+          instructions={assessment.instructions}
+          subject={assessment.subject}
+          kind={assessment.kind}
+          totalMarks={Number(assessment.total_marks)}
+          paperName={assessment.paper_original_filename ?? "Assessment paper.pdf"}
+          paperUrl={paperUrl}
+          submissionId={submission.id}
+          deadlineAt={submission.deadline_at}
+          existingFiles={existingFiles.map((file) => ({
+            id: file.id,
+            original_filename: file.original_filename,
+            size_bytes: Number(file.size_bytes),
+            uploaded_at: file.uploaded_at,
+          }))}
+        />
+        <div className="pdf-static-viewer-footer"><ShieldCheck size={15} /><span>Assignment deadline: {formatDate(assignment.due_at)}</span></div>
       </div>
     );
   }
 
-  const isBaseline = assessment.kind === "baseline";
-  const backHref = isBaseline ? "/learner/baseline" : "/learner";
-  const paperName =
-    assessment.paper_original_filename ?? "Assessment paper.pdf";
+  const { data: questionRows, error: questionsError } = await supabase
+    .from("assessment_questions")
+    .select(`
+      id, position, kind, prompt, marks, config, media_paths,
+      assessment_question_options(id, option_text, position)
+    `)
+    .eq("assessment_id", assessment.id)
+    .order("position", { ascending: true });
+
+  if (questionsError) {
+    return <div className="surface-card waiting-card"><h2>Questions could not be loaded.</h2><p>Refresh the page or contact the academy.</p></div>;
+  }
+
+  const questionRecords = (questionRows ?? []) as unknown as QuestionRecord[];
+  const mediaPathsExist = questionRecords.some((question) => (question.media_paths ?? []).length > 0);
+  let mediaClient: ReturnType<typeof createAdminClient> | null = null;
+  if (mediaPathsExist) {
+    try { mediaClient = createAdminClient(); }
+    catch (error) { console.error("Question media signing is not configured:", error); }
+  }
+
+  const questions = await Promise.all(questionRecords.map(async (question) => {
+    const media = mediaClient ? await Promise.all((question.media_paths ?? []).map(async (path) => {
+      const { data } = await mediaClient!.storage.from("assessment-assets").createSignedUrl(path, 60 * 10);
+      if (!data?.signedUrl) return null;
+      return { url: data.signedUrl, type: path.toLowerCase().endsWith(".pdf") ? "pdf" as const : "image" as const };
+    })) : [];
+
+    return {
+      id: question.id,
+      position: question.position,
+      kind: question.kind,
+      prompt: question.prompt,
+      marks: Number(question.marks),
+      config: question.config ?? {},
+      media: media.filter((item): item is { url: string; type: "pdf" | "image" } => item !== null),
+      options: (() => {
+        const orderedOptions = (question.assessment_question_options ?? [])
+          .slice()
+          .sort((a, b) => a.position - b.position);
+        // Keep the ordering exercise stable while hiding its correct sequence.
+        const visibleOptions = question.kind === "ordering"
+          ? seededShuffle(orderedOptions, `${submission!.id}:${question.id}`)
+          : orderedOptions;
+        return visibleOptions.map((option, index) => ({ ...option, position: index }));
+      })(),
+    };
+  }));
+
+  const [{ data: responseRows }, { data: fileRows }] = await Promise.all([
+    supabase.from("assessment_responses").select("question_id, answer").eq("submission_id", submission.id),
+    supabase.from("submission_files").select("id, original_filename, question_id").eq("submission_id", submission.id),
+  ]);
+
+  const savedAnswers = Object.fromEntries((responseRows ?? []).map((item) => [item.question_id, item.answer]));
 
   return (
-    <div className="page-enter learner-page pdf-static-page">
-      <Link className="back-link" href={backHref}>
-        <ArrowLeft size={15} />
-        {isBaseline ? "Back to baseline assessment" : "Back to my learning"}
+    <div className="page-enter learner-page">
+      <Link className="back-link" href={assessment.kind === "baseline" ? "/learner/baseline" : "/learner"}>
+        <ArrowLeft size={15} /> Back to my learning
       </Link>
-
-      <div className="page-heading pdf-static-heading">
-        <p className="eyebrow">
-          {assessment.subject ?? "ACADEMIC ASSESSMENT"} ·{" "}
-          {assessment.kind.replaceAll("_", " ").toUpperCase()}
-        </p>
-        <h1>{assessment.title}</h1>
-        <p className="muted">
-          {assessment.description ??
-            "Read the uploaded assessment paper below."}
-        </p>
-      </div>
-
-      <section className="surface-card pdf-static-details" aria-label="Assessment details">
-        <div className="pdf-static-detail">
-          <span className="pdf-static-detail-icon">
-            <FileText size={17} />
-          </span>
-          <span>
-            <small>TOTAL MARKS</small>
-            <strong>{Number(assessment.total_marks)}</strong>
-          </span>
-        </div>
-
-        <div className="pdf-static-detail">
-          <span className="pdf-static-detail-icon">
-            <Clock3 size={17} />
-          </span>
-          <span>
-            <small>TIME ALLOWED</small>
-            <strong>
-              {assessment.duration_minutes
-                ? `${assessment.duration_minutes} minutes`
-                : "Not specified"}
-            </strong>
-          </span>
-        </div>
-
-        <div className="pdf-static-detail">
-          <span className="pdf-static-detail-icon">
-            <ShieldCheck size={17} />
-          </span>
-          <span>
-            <small>SUBMISSION DEADLINE</small>
-            <strong>{formatDate(assignment.due_at)}</strong>
-          </span>
-        </div>
-      </section>
-
       {assessment.instructions ? (
-        <section className="surface-card pdf-static-instructions">
-          <p className="eyebrow">INSTRUCTIONS</p>
-          <p>{assessment.instructions}</p>
-        </section>
+        <section className="surface-card pdf-static-instructions"><p className="eyebrow">INSTRUCTIONS</p><p>{assessment.instructions}</p></section>
       ) : null}
-
-      <section className="surface-card pdf-static-paper-card">
-        <div className="pdf-static-paper-toolbar">
-          <div className="pdf-static-file">
-            <span className="pdf-static-file-icon">
-              <FileText size={19} />
-            </span>
-            <span>
-              <strong>{paperName}</strong>
-              <small>PDF assessment paper</small>
-            </span>
-          </div>
-
-          <div className="pdf-static-paper-actions">
-            <a
-              className="button button-secondary button-small"
-              href={signedPaper.signedUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <ExternalLink size={15} />
-              Open in new tab
-            </a>
-            <a
-              className="button button-primary button-small"
-              href={signedPaper.signedUrl}
-              target="_blank"
-              rel="noreferrer"
-              download={paperName}
-            >
-              <Download size={15} />
-              Download PDF
-            </a>
-          </div>
-        </div>
-
-        <iframe
-          className="assessment-paper-viewer pdf-static-viewer"
-          src={`${signedPaper.signedUrl}#toolbar=1&navpanes=0&view=FitH`}
-          title={`${assessment.title} PDF question paper`}
-        />
-
-        <div className="pdf-static-viewer-footer">
-          <ShieldCheck size={15} />
-          <span>
-            This document is securely provided to your learner account.
-            Your assessment paper is displayed here in read-only format.
-          </span>
-        </div>
-      </section>
+      <AssessmentRunner
+        title={assessment.title}
+        subject={assessment.subject}
+        kind={assessment.kind}
+        submissionId={submission.id}
+        deadlineAt={submission.deadline_at}
+        questions={questions}
+        savedAnswers={savedAnswers}
+        existingFiles={(fileRows ?? []).map((file) => ({
+          id: file.id,
+          original_filename: file.original_filename,
+          question_id: file.question_id,
+        }))}
+      />
+      <div className="pdf-static-viewer-footer"><ShieldCheck size={15} /><span>Assignment deadline: {formatDate(assignment.due_at)}</span></div>
     </div>
   );
 }
