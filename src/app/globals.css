@@ -1589,3 +1589,102 @@ button:disabled { cursor: not-allowed; opacity: .7; }
     padding: 13px;
   }
 }
+
+
+/* Fixed baseline paper centre: a single route for all of a learner's
+   required baseline PDFs. Assignment IDs stay server-side. */
+
+.baseline-static-card {
+  align-items: center;
+}
+
+.pdf-static-page-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border: 1px solid #e4ebef;
+  border-radius: 9px;
+  color: #536477;
+  background: #f8fafb;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.pdf-static-page-count span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #001f54;
+}
+
+.pdf-static-page-count svg {
+  color: #0e79b2;
+}
+
+.pdf-static-assessment-heading {
+  padding: 19px 19px 0;
+}
+
+.pdf-static-assessment-heading .eyebrow {
+  margin: 0 0 7px;
+}
+
+.pdf-static-assessment-heading h2 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 19px;
+  letter-spacing: -.025em;
+}
+
+.pdf-static-assessment-heading .muted {
+  margin: 7px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.pdf-static-paper-card > .pdf-static-details {
+  margin: 16px 19px;
+  border: 1px solid #edf0f2;
+  border-radius: 10px;
+  background: #fbfcfd;
+}
+
+.pdf-static-paper-card > .pdf-static-instructions {
+  margin: 0 19px 16px;
+  border: 1px solid #f0e7d7;
+  border-radius: 9px;
+}
+
+.pdf-static-paper-card > .pdf-static-paper-toolbar {
+  margin-top: 0;
+}
+
+@media (max-width: 800px) {
+  .baseline-static-card {
+    align-items: flex-start;
+  }
+
+  .baseline-static-card > .button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .pdf-static-page-count {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .pdf-static-assessment-heading {
+    padding: 14px 13px 0;
+  }
+
+  .pdf-static-paper-card > .pdf-static-details {
+    margin: 13px;
+  }
+
+  .pdf-static-paper-card > .pdf-static-instructions {
+    margin: 0 13px 13px;
+  }
+}
