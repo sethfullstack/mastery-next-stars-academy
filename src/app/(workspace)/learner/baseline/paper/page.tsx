@@ -14,7 +14,7 @@ import { requireRole } from "@/lib/auth/guards";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: "Baseline assessment paper",
+  title: "Assigned assessment papers",
 };
 
 type AssessmentRecord = {
@@ -65,12 +65,12 @@ function formatDate(value: string | null) {
 }
 
 /**
- * Fixed, learner-specific baseline paper page.
+ * Fixed learner assessment-paper page.
  *
- * The URL is always /learner/baseline/paper.
- * No assignment UUID is placed in the URL. The server finds all
- * published, incomplete baseline PDF assignments for the signed-in
- * learner and renders their uploaded papers on this static route.
+ * The URL is always /learner/baseline/paper. Assignment UUIDs are
+ * resolved on the server and never appear in the browser URL.
+ * Every published PDF assigned to the signed-in learner is displayed,
+ * regardless of its assessment kind.
  */
 export default async function BaselinePaperPage() {
   const { user } = await requireRole(["learner"]);
@@ -132,13 +132,13 @@ export default async function BaselinePaperPage() {
 
   const assignments = (assignmentRows ?? []) as unknown as AssignmentRecord[];
 
-  const baselineAssignments = assignments
+  // Do not filter by assessment kind: every assigned published PDF must appear here.
+  const publishedAssignments = assignments
     .map((assignment) => {
       const relation = assignment.assessments;
       const assessment = Array.isArray(relation) ? relation[0] : relation;
 
-      return assessment?.kind === "baseline" &&
-        assessment.status === "published"
+      return assessment?.status === "published"
         ? { assignment, assessment }
         : null;
     })
@@ -151,7 +151,7 @@ export default async function BaselinePaperPage() {
       } => item !== null
     );
 
-  const pdfAssignments = baselineAssignments.filter(
+  const pdfAssignments = publishedAssignments.filter(
     ({ assessment }) =>
       assessment.delivery_mode === "pdf" &&
       Boolean(assessment.paper_object_path)
@@ -179,6 +179,7 @@ export default async function BaselinePaperPage() {
   const papers = signedResults.filter(
     (paper): paper is BaselinePaper => paper !== null
   );
+  const unavailablePaperCount = signedResults.length - papers.length;
 
   return (
     <div className="page-enter learner-page pdf-static-page">
@@ -188,25 +189,23 @@ export default async function BaselinePaperPage() {
       </Link>
 
       <div className="page-heading pdf-static-heading">
-        <p className="eyebrow">YOUR LEARNING JOURNEY · BASELINE</p>
-        <h1>Your baseline assessment.</h1>
+        <p className="eyebrow">YOUR LEARNING JOURNEY · ASSIGNED PAPERS</p>
+        <h1>Your assessment papers.</h1>
         <p className="muted">
-          Open each assessment paper below. Complete your work on paper
-          and follow the academy's submission instructions.
+          Open each paper assigned to your learner account and follow the academy's instructions.
         </p>
       </div>
 
-      {!papers.length ? (
+      {!pdfAssignments.length ? (
         <section className="surface-card waiting-card">
           <span className="waiting-icon">
             <Clock3 size={26} />
           </span>
-          <p className="eyebrow">PAPER BEING PREPARED</p>
-          <h2>Your baseline PDF is not available yet.</h2>
+          <p className="eyebrow">NO PUBLISHED PDF ASSIGNMENTS</p>
+          <h2>Your assigned paper is not available yet.</h2>
           <p>
-            Your learner account does not currently have a published
-            baseline PDF paper. Please return to this page later or
-            contact Next Stars Academy.
+            We could not find a published PDF assessment assigned to this learner account.
+            Check that the paper is published, uploaded as a PDF, and assigned to this exact learner.
           </p>
           <Link
             href="/learner/baseline"
@@ -215,12 +214,33 @@ export default async function BaselinePaperPage() {
             Return to baseline overview
           </Link>
         </section>
+      ) : !papers.length ? (
+        <section className="surface-card waiting-card">
+          <span className="waiting-icon"><Clock3 size={26} /></span>
+          <p className="eyebrow">PDF ACCESS UNAVAILABLE</p>
+          <h2>Your assignment was found, but its PDF could not be opened.</h2>
+          <p>
+            The paper is assigned to your learner account, but MASTERY could not
+            create a secure file link. Please ask the academy to check the uploaded
+            PDF and the private assessment-assets storage permissions.
+          </p>
+        </section>
       ) : (
         <>
+          {unavailablePaperCount > 0 ? (
+            <section className="surface-card pdf-static-instructions">
+              <p className="eyebrow">SOME PAPERS COULD NOT BE OPENED</p>
+              <p>
+                {unavailablePaperCount} assigned PDF file{unavailablePaperCount === 1 ? "" : "s"} could
+                not be accessed. The academy may need to check the uploaded file
+                or its storage permissions.
+              </p>
+            </section>
+          ) : null}
           <div className="pdf-static-page-count">
             <span>
               <FileText size={16} />
-              {papers.length} baseline paper{papers.length === 1 ? "" : "s"}
+              {papers.length} assigned PDF paper{papers.length === 1 ? "" : "s"}
               {" "}available
             </span>
             <span>
@@ -241,7 +261,7 @@ export default async function BaselinePaperPage() {
                 <div className="pdf-static-assessment-heading">
                   <div>
                     <p className="eyebrow">
-                      BASELINE PAPER {String(index + 1).padStart(2, "0")}
+                      {assessment.kind.replaceAll("_", " ").toUpperCase()} PAPER {String(index + 1).padStart(2, "0")}
                       {assessment.subject
                         ? ` · ${assessment.subject.toUpperCase()}`
                         : ""}
