@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Clock3, FileUp, Save, Send } from "lucide-react";
 import { saveAssessmentAnswer, submitAssessment } from "./actions";
 
@@ -168,7 +169,7 @@ export function AssessmentRunner({
               <iframe src={asset.url} title="Assessment reference PDF" loading="lazy" />
               <a className="text-link" href={asset.url} target="_blank" rel="noreferrer">Open PDF in a new tab</a>
             </div>
-          ) : <img className="question-media" src={asset.url} alt="Assessment reference material" key={asset.url} />)}
+          ) : <Image className="question-media" src={asset.url} alt="Assessment reference material" key={asset.url} width={1200} height={800} unoptimized />)}
           {currentQuestion.kind === "single_choice" ? (
             <div className="answer-options">{currentQuestion.options.map((option, index) => <label className="answer-option" key={option.id}><input type="radio" name={currentQuestion.id} checked={(answers[currentQuestion.id] as { optionId?: string } | undefined)?.optionId === option.id} onChange={() => updateAnswer(currentQuestion.id, { optionId: option.id })} /><span className="option-letter">{String.fromCharCode(65 + index)}</span><span>{option.option_text}</span></label>)}</div>
           ) : null}
