@@ -57,7 +57,7 @@ function formatAnswer(answer: unknown, optionMap: Map<string, string>) {
     const optionId = String((answer as { optionId: unknown }).optionId);
     return optionMap.get(optionId) ?? optionId;
   }
-  return JSON.stringify(answer, null, 2);
+  return JSON.stringify(answer, null, 2) ?? String(answer);
 }
 
 export default async function MarkingDetailPage({
