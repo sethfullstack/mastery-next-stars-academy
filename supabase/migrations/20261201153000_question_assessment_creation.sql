@@ -70,8 +70,11 @@ BEGIN
     RAISE EXCEPTION 'Memo video must use HTTPS';
   END IF;
 
-  IF jsonb_typeof(p_questions) <> 'array'
-     OR jsonb_array_length(p_questions) < 1
+  IF p_questions IS NULL OR coalesce(jsonb_typeof(p_questions), '') <> 'array' THEN
+    RAISE EXCEPTION 'Question data must be a JSON array';
+  END IF;
+
+  IF jsonb_array_length(p_questions) < 1
      OR jsonb_array_length(p_questions) > 100 THEN
     RAISE EXCEPTION 'Add between 1 and 100 questions';
   END IF;
@@ -109,6 +112,11 @@ BEGIN
 
     v_options := coalesce(v_question -> 'options', '[]'::jsonb);
     v_correct_indexes := coalesce(v_question -> 'correctIndexes', '[]'::jsonb);
+    v_correct_count := CASE
+      WHEN jsonb_typeof(v_correct_indexes) = 'array'
+      THEN jsonb_array_length(v_correct_indexes)
+      ELSE 0
+    END;
 
     IF jsonb_typeof(v_options) <> 'array'
        OR jsonb_typeof(v_correct_indexes) <> 'array' THEN
@@ -129,7 +137,6 @@ BEGIN
         RAISE EXCEPTION 'A question can have no more than 12 options';
       END IF;
 
-      v_correct_count := jsonb_array_length(v_correct_indexes);
       IF v_kind = 'single_choice' AND v_correct_count <> 1 THEN
         RAISE EXCEPTION 'Select exactly one correct answer for each single-choice question';
       ELSIF v_kind = 'multiple_choice' AND v_correct_count < 1 THEN
