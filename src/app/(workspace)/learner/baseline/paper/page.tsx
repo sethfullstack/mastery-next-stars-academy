@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { requireRole } from "@/lib/auth/guards";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -157,13 +158,47 @@ export default async function BaselinePaperPage() {
       Boolean(assessment.paper_object_path)
   );
 
+  // The learner-scoped query above is the authorization gate. Only after
+  // verifying assignment ownership do we use the server-only client to sign
+  // the exact object path returned by that authorized assessment record.
+  let storageAdmin: ReturnType<typeof createAdminClient>;
+
+  try {
+    storageAdmin = createAdminClient();
+  } catch (error) {
+    console.error("Assessment PDF signing client is not configured:", error);
+
+    return (
+      <div className="page-enter learner-page pdf-static-page">
+        <Link className="back-link" href="/learner/baseline">
+          <ArrowLeft size={15} />
+          Back to baseline overview
+        </Link>
+        <section className="surface-card waiting-card">
+          <p className="eyebrow">PDF ACCESS NOT CONFIGURED</p>
+          <h2>The secure paper service is not configured.</h2>
+          <p>
+            The academy needs to add the Supabase server secret to the
+            deployment environment before private assessment PDFs can be opened.
+          </p>
+        </section>
+      </div>
+    );
+  }
+
   const signedResults = await Promise.all(
     pdfAssignments.map(async ({ assignment, assessment }) => {
-      const { data, error } = await supabase.storage
+      const { data, error } = await storageAdmin.storage
         .from("assessment-assets")
         .createSignedUrl(assessment.paper_object_path as string, 60 * 60);
 
       if (error || !data?.signedUrl) {
+        console.error("Could not sign assigned assessment PDF:", {
+          assignmentId: assignment.id,
+          assessmentId: assessment.id,
+          objectPath: assessment.paper_object_path,
+          message: error?.message ?? "No signed URL returned",
+        });
         return null;
       }
 
