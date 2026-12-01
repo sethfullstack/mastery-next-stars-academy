@@ -550,7 +550,7 @@ export function PdfAssessmentRunner(props: Props) {
                 htmlFor="answerPdf"
               >
                 <FileUp size={23} />
-                <strong>Choose your answer PDF</strong>
+                <strong>{busyUpload ? "Uploading and verifying..." : "Choose your answer PDF"}</strong>
                 <span>PDF only · Maximum 20 MB</span>
 
                 <input
