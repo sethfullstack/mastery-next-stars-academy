@@ -117,7 +117,7 @@ export default async function BaselinePaperPage() {
         )
       `)
       .eq("learner_id", learner.id)
-      .in("status", ["assigned", "in_progress"])
+      .in("status", ["assigned", "in_progress", "overdue"])
       .order("assigned_at", { ascending: true });
 
   if (assignmentsError) {

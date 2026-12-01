@@ -201,6 +201,9 @@ export async function assignAssessment(
   revalidatePath("/admin/assessments");
   revalidatePath("/admin/marking");
   revalidatePath("/learner");
+  revalidatePath("/learner/baseline");
+  revalidatePath("/learner/baseline/paper");
+  revalidatePath("/learner/assessments");
 
   const alreadyAssigned = learners.length - newLearners.length;
 
