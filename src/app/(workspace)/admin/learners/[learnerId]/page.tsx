@@ -49,6 +49,7 @@ export default async function AdminLearnerProfilePage({
     supabase.from("assessment_results").select("submission_id, learner_id, raw_score, max_score, curved_score, curve_notes, feedback, released_at, graded_at").eq("learner_id", learnerId).order("graded_at", { ascending: false }).limit(40),
     supabase.from("assessment_submissions").select("id, learner_assignment_id, status, submitted_at, created_at").eq("learner_id", learnerId).order("created_at", { ascending: false }).limit(40),
     supabase.from("learner_staff_notes").select("id, title, body, pinned, created_at").eq("learner_id", learnerId).order("pinned", { ascending: false }).order("created_at", { ascending: false }),
+    supabase.from("learning_recommendations").select("id, subject, topic_id, title, rationale, suggested_action, priority, status, created_at").eq("learner_id", learnerId).order("priority", { ascending: true }).order("created_at", { ascending: false }).limit(30),
   ]);
 
   const learner = learnerResult.data;
@@ -98,6 +99,12 @@ export default async function AdminLearnerProfilePage({
 
   const learningProfile = profileResult.data;
   const notes = notesResult.data ?? [];
+  const recommendations = recommendationsResult.data ?? [];
+  const topicIds = [...new Set(recommendations.map((item) => item.topic_id).filter((id): id is string => Boolean(id)))];
+  const { data: topicRows } = topicIds.length
+    ? await supabase.from("topics").select("id, name").in("id", topicIds)
+    : { data: [] };
+  const topicNames = new Map((topicRows ?? []).map((topic) => [topic.id, topic.name]));
   const initials = learner.learner_name.split(" ").filter(Boolean).slice(0, 2).map((part: string) => part[0]).join("").toUpperCase();
 
   return (
@@ -157,6 +164,32 @@ export default async function AdminLearnerProfilePage({
             {learningProfile.answers && Object.keys(learningProfile.answers).length ? <details className="learner-profile-raw-answers learner-profile-detail-full"><summary>View full questionnaire responses</summary><pre>{JSON.stringify(learningProfile.answers, null, 2)}</pre></details> : null}
           </div>
         ) : <div className="compact-empty"><strong>Learning profile not completed.</strong><span>The learner's questionnaire responses will appear here after onboarding.</span></div>}
+      </section>
+
+      <section className="surface-card panel-card learner-analysis-panel">
+        <div className="panel-heading"><div><p className="eyebrow">EVIDENCE-BASED SUPPORT</p><h2>Learning analysis and focus areas</h2></div><span className="panel-icon"><Target size={18} /></span></div>
+        {recommendations.length ? (
+          <div className="learner-recommendation-grid">
+            {recommendations.map((item) => (
+              <article className="learner-recommendation-card" key={item.id}>
+                <div className="learner-recommendation-heading">
+                  <span className={`recommendation-priority priority-${item.priority}`}>Priority {item.priority}</span>
+                  <span className={`status-chip status-${item.status}`}>{item.status.replaceAll("_", " ")}</span>
+                </div>
+                <small>{item.subject ?? "General"}{item.topic_id ? ` · ${topicNames.get(item.topic_id) ?? "Topic"}` : ""}</small>
+                <h3>{item.title}</h3>
+                <p>{item.rationale}</p>
+                <div className="learner-recommendation-action"><strong>Suggested next step</strong><span>{item.suggested_action}</span></div>
+                <time dateTime={item.created_at}>Added {new Date(item.created_at).toLocaleDateString("en-ZA")}</time>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="compact-empty">
+            <strong>No focus recommendations have been generated.</strong>
+            <span>MASTERY will add topic and subject focus areas when released marks provide evidence of a learning gap.</span>
+          </div>
+        )}
       </section>
 
       <section className="surface-card panel-card learner-assessment-history">
