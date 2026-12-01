@@ -60,7 +60,7 @@ export function AssessmentRunner({
   const dirtyAnswersRef = useRef<Record<string, AnswerValue>>({});
   const currentQuestion = questions[activeIndex];
   const answeredCount = useMemo(() => {
-    const answered = new Set(Object.entries(answers).filter(([_, value]) => Array.isArray(value) ? value.length > 0 : typeof value === "string" ? value.trim().length > 0 : Boolean(value.optionId)).map(([questionId]) => questionId));
+    const answered = new Set(Object.entries(answers).filter(([, value]) => Array.isArray(value) ? value.length > 0 : typeof value === "string" ? value.trim().length > 0 : Boolean(value.optionId)).map(([questionId]) => questionId));
     files.forEach((file) => { if (file.question_id) answered.add(file.question_id); });
     return answered.size;
   }, [answers, files]);
@@ -91,10 +91,12 @@ export function AssessmentRunner({
   }, [answers, isSubmitting, kind, router, submissionId]);
 
   useEffect(() => {
-    if (remaining === null) return;
+    if (!deadlineAt) return;
     const timer = window.setInterval(() => {
       setRemaining((current) => {
-        if (current === null) return null;
+        if (current === null) {
+          return Math.max(0, Math.floor((new Date(deadlineAt).getTime() - Date.now()) / 1000));
+        }
         if (current <= 1) {
           window.clearInterval(timer);
           return 0;
