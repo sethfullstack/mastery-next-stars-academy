@@ -31,13 +31,20 @@ export default async function LearnerDashboardPage() {
   if (!learner.onboarding_completed_at) redirect("/learner/onboarding");
   if (!learner.baseline_completed_at) redirect("/learner/baseline");
 
-  const [assignmentsResult, submissionsResult, recommendationsResult, resourceAssignmentsResult] = await Promise.all([
+  const [assignmentsResult, submissionsResult, recommendationsResult, resourceAssignmentsResult, baselineMarkResult] = await Promise.all([
     supabase.from("learner_assignments").select("id, status, due_at, assessments(title, kind, subject, duration_minutes)").eq("learner_id", learner.id).in("status", ["assigned", "in_progress", "overdue"]).order("due_at", { ascending: true }).limit(50),
     supabase.from("assessment_results").select("submission_id, raw_score, max_score, curved_score, feedback, released_at, assessment_submissions(submitted_at)").eq("learner_id", learner.id).not("released_at", "is", null).order("released_at", { ascending: false }).limit(12),
     supabase.from("learning_recommendations").select("id, title, rationale, suggested_action, priority, subject").eq("learner_id", learner.id).eq("status", "open").order("priority", { ascending: true }).limit(3),
     supabase.from("learner_resource_assignments").select("resource_id").eq("learner_id", learner.id).order("assigned_at", { ascending: false }).limit(20),
+    supabase.from("learner_baseline_marks").select("raw_score, max_score, feedback, recorded_at").eq("learner_id", learner.id).maybeSingle(),
   ]);
 
+  const baselineMark = baselineMarkResult.data ? {
+    raw_score: Number(baselineMarkResult.data.raw_score),
+    max_score: Number(baselineMarkResult.data.max_score),
+    feedback: baselineMarkResult.data.feedback,
+    recorded_at: baselineMarkResult.data.recorded_at,
+  } : null;
   const submissions = [...(submissionsResult.data ?? [])].reverse();
   const graphData = submissions.filter((item) => item.raw_score !== null && item.max_score && item.max_score > 0).map((item, index) => ({
     label: `Test ${index + 1}`,
@@ -82,6 +89,15 @@ export default async function LearnerDashboardPage() {
         <article className="learner-metric"><span className="learner-metric-icon"><ClipboardList size={18} /></span><small>OPEN TASKS</small><strong>{assignments.length}</strong><span>Assignments requiring attention</span></article>
         <article className="learner-metric"><span className="learner-metric-icon"><CheckCircle2 size={18} /></span><small>ASSESSED</small><strong>{submissions.length}</strong><span>Results released to your portal</span></article>
       </section>
+
+      {baselineMark ? (
+        <section className="surface-card panel-card learner-baseline-result">
+          <div className="panel-heading"><div><p className="eyebrow">BASELINE · STAFF-RECORDED RESULT</p><h2>Your starting-point mark</h2></div><span className="panel-icon"><Target size={18} /></span></div>
+          <div className="learner-baseline-result-score"><strong>{baselineMark.raw_score}/{baselineMark.max_score}</strong><span>{Math.round((baselineMark.raw_score / baselineMark.max_score) * 100)}%</span></div>
+          <p className="muted">Recorded by Next Stars Academy on {new Date(baselineMark.recorded_at).toLocaleDateString("en-ZA")}.</p>
+          {baselineMark.feedback ? <div className="learner-baseline-feedback"><strong>Academy feedback</strong><p>{baselineMark.feedback}</p></div> : null}
+        </section>
+      ) : null}
 
       <section className="dashboard-grid learner-dashboard-grid">
         <article className="surface-card panel-card progress-panel"><div className="panel-heading"><div><p className="eyebrow">PERFORMANCE OVER TIME</p><h2>Your progress</h2></div><span className="panel-icon"><TrendingUp size={18} /></span></div><ProgressChart data={graphData} /></article>

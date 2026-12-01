@@ -64,3 +64,56 @@ export async function deleteLearnerStaffNote(formData: FormData): Promise<void> 
   revalidatePath("/admin/learners");
   revalidatePath(`/admin/learners/${learnerId}`);
 }
+
+
+export type BaselineMarkState = { error?: string; success?: string };
+
+export async function recordManualBaselineMark(
+  _previous: BaselineMarkState,
+  formData: FormData,
+): Promise<BaselineMarkState> {
+  await requireRole(["admin"]);
+
+  const learnerId = String(formData.get("learnerId") ?? "").trim();
+  const rawScoreText = String(formData.get("rawScore") ?? "").trim();
+  const maxScoreText = String(formData.get("maxScore") ?? "").trim();
+  const feedback = String(formData.get("feedback") ?? "").trim().slice(0, 5000);
+
+  if (!UUID.test(learnerId)) return { error: "The learner reference is invalid." };
+  if (!rawScoreText || !maxScoreText) return { error: "Enter both the learner's mark and the maximum mark." };
+
+  const rawScore = Number(rawScoreText);
+  const maxScore = Number(maxScoreText);
+  if (!Number.isFinite(rawScore) || !Number.isFinite(maxScore) || maxScore <= 0 || rawScore < 0 || rawScore > maxScore) {
+    return { error: "The mark must be between zero and the maximum mark." };
+  }
+
+  const supabase = await createClient();
+  const { data: learner, error: learnerError } = await supabase
+    .from("learners")
+    .select("id")
+    .eq("id", learnerId)
+    .maybeSingle();
+
+  if (learnerError || !learner) return { error: "The learner record could not be found." };
+
+  const { error } = await supabase.rpc("record_manual_baseline_mark", {
+    p_learner_id: learnerId,
+    p_raw_score: rawScore,
+    p_max_score: maxScore,
+    p_feedback: feedback || null,
+  });
+
+  if (error) {
+    console.error("Manual baseline mark failed:", error);
+    return { error: error.message || "The baseline mark could not be saved." };
+  }
+
+  revalidatePath("/admin/learners");
+  revalidatePath(`/admin/learners/${learnerId}`);
+  revalidatePath("/learner");
+  revalidatePath("/learner/onboarding");
+  revalidatePath("/learner/baseline");
+
+  return { success: "Baseline mark saved. The learner can now enter the MASTERY portal." };
+}
