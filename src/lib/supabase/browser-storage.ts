@@ -7,7 +7,7 @@ let storageClient: SupabaseClient | null = null;
 /**
  * A browser-only client for uploading to Supabase Storage with a server-issued
  * signed upload token. It deliberately does not persist or refresh an auth
- * session; the short-lived upload token is the only credential used here.
+ * session; the object-scoped upload token is the only upload authority used here.
  */
 export function createBrowserStorageClient(): SupabaseClient {
   if (storageClient) return storageClient;
