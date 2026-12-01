@@ -137,8 +137,8 @@ export default async function AssessmentsPage({ searchParams }: { searchParams: 
 
                     <td>
                       {item.duration_minutes
-                        ? `${item.duration_minutes} min`
-                        : "Untimed"}
+                        ? `${item.duration_minutes} min suggested`
+                        : "No suggestion"}
                     </td>
                   </tr>
                 ))}
