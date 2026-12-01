@@ -7,7 +7,7 @@ MASTERY is the learner and academy workspace for Next Stars Academy. It combines
 ### Learner workspace
 - Secure learner accounts with an academy ID, learner profile questionnaire and baseline-assessment flow.
 - An assessment centre for both uploaded PDF papers and question-based assessments.
-- Timed assessment attempts, saved responses, written-work attachments and final submission.
+- Saved responses, written-work attachments and final submission, with suggested assessment durations that never auto-submit or lock a learner out.
 - Upload an existing answer PDF or convert ordered photographs of written work into a PDF for a PDF paper.
 - Results, moderated marks, released feedback, solution access and assigned learning resources.
 - Progress graph, weighted raw-mark average, assignments and recommended focus areas.
@@ -92,17 +92,19 @@ npm run build
 2. The learner signs in, sets a permanent password and completes the learning-profile questionnaire.
 3. The academy assigns the required baseline assessment(s).
 4. From the learner dashboard or baseline area, the learner opens an assignment. MASTERY verifies ownership and starts or resumes the assessment attempt on the server.
-5. For a PDF assessment, the learner opens or downloads the paper, uploads an answer PDF or photographs converted into a PDF, then submits.
-6. For a question-based assessment, the learner answers each question. Responses are saved through a server-side database function; written work can be attached to its question.
+5. For a PDF assessment, the learner opens or downloads the paper, uploads an answer PDF or photographs converted into a PDF, then submits. Files upload directly to private Supabase Storage through a signed upload token and are verified by the server before being registered.
+6. For a question-based assessment, the learner answers each question. Responses are saved through a server-side database function; written work can be attached to its question and is uploaded directly to private Storage.
+7. Suggested assessment durations are displayed for planning only. They do not auto-submit work or lock learners out. Actual assignment due dates and explicit assessment closing dates are checked by the database.
 7. Staff review submissions in the marking area, record marks and feedback, and explicitly release the result.
 8. Learners see released results and recommendations in their dashboard. Admins can open each learner record to review profile information, marks, progress and private notes.
 
 ## Assessment integrity and access controls
 
 - Assignment access is scoped to the authenticated learner; an assignment UUID in a URL is not sufficient to read another learner's paper.
-- Assessment attempts, answer saving and final submission use database functions that verify ownership, attempt state and deadlines.
-- Learner files are stored in a private bucket and recorded against the learner's submission. Question-based uploads retain their question association.
-- Uploaded files are checked for allowed type, size and file signature before storage.
+- Assessment attempts, answer saving and final submission use database functions that verify ownership, attempt state and any actual assignment/closing deadlines. Suggested duration is not an enforced deadline.
+- Learner files are uploaded directly from the browser to a private Storage bucket using server-issued signed upload tokens; file bytes do not pass through the application function.
+- The server verifies upload ownership, assignment state, file size and file signature before recording a file against the learner's submission. Question-based uploads retain their question association.
+- Assessment duration is guidance only. Assignment due dates (unless late submissions are allowed) and explicit assessment closing dates remain enforceable.
 - PDF papers are signed only after the learner's assignment ownership has been verified.
 - Correct options, ordering keys, model answers, rubrics and explanations are stored separately from learner-readable question content.
 - Raw and moderated marks are stored separately. The raw mark is not overwritten by moderation.
