@@ -9,6 +9,20 @@ import { MemoVideo } from "@/components/media/memo-video";
 
 export const metadata: Metadata = { title: "My learning" };
 
+type AssignmentAssessment = {
+  title: string | null;
+  kind: string | null;
+  subject: string | null;
+  duration_minutes: number | null;
+};
+
+type LearnerAssignmentRow = {
+  id: string;
+  status: string;
+  due_at: string | null;
+  assessments: AssignmentAssessment | AssignmentAssessment[] | null;
+};
+
 export default async function LearnerDashboardPage() {
   const { user } = await requireRole(["learner"]);
   const supabase = await createClient();
@@ -32,7 +46,7 @@ export default async function LearnerDashboardPage() {
   const totalRaw = submissions.reduce((sum, item) => sum + Number(item.raw_score ?? 0), 0);
   const totalMaximum = submissions.reduce((sum, item) => sum + Number(item.max_score ?? 0), 0);
   const average = totalMaximum > 0 ? Math.round((totalRaw / totalMaximum) * 100) : null;
-  const assignments = assignmentsResult.data ?? [];
+  const assignments = (assignmentsResult.data ?? []) as unknown as LearnerAssignmentRow[];
   const recommendations = recommendationsResult.data ?? [];
   const releasedSubmissionIds = submissions.map((item) => item.submission_id);
   const [submissionDetailsResult, resourceRowsResult] = await Promise.all([
@@ -72,7 +86,15 @@ export default async function LearnerDashboardPage() {
       <section className="dashboard-grid learner-dashboard-grid">
         <article className="surface-card panel-card progress-panel"><div className="panel-heading"><div><p className="eyebrow">PERFORMANCE OVER TIME</p><h2>Your progress</h2></div><span className="panel-icon"><TrendingUp size={18} /></span></div><ProgressChart data={graphData} /></article>
         <article className="surface-card panel-card task-panel"><div className="panel-heading"><div><p className="eyebrow">NEXT STEPS</p><h2>My assignments</h2></div><span className="panel-icon"><CalendarDays size={18} /></span></div>
-          {assignments.length ? <div className="assignment-list">{assignments.map((item: any) => <Link href={`/learner/assessments/${item.id}`} className="assignment-row" key={item.id}><span className="assignment-list-icon"><BookOpen size={17} /></span><span className="assignment-list-copy"><strong>{item.assessments?.title ?? "Learning task"}</strong><small>{item.assessments?.subject ?? item.assessments?.kind ?? "Assignment"}</small></span><span className={`status-chip status-${item.status}`}>{item.status.replaceAll("_", " ")}</span><ArrowUpRight size={14} className="assignment-open-icon" /></Link>)}</div> : <div className="compact-empty"><strong>You're all caught up.</strong><span>New assignments will appear here.</span></div>}
+          {assignments.length ? <div className="assignment-list">{assignments.map((item) => {
+            const relation = Array.isArray(item.assessments) ? item.assessments[0] : item.assessments;
+            return <Link href={`/learner/assessments/${item.id}`} className="assignment-row" key={item.id}>
+              <span className="assignment-list-icon"><BookOpen size={17} /></span>
+              <span className="assignment-list-copy"><strong>{relation?.title ?? "Learning task"}</strong><small>{relation?.subject ?? relation?.kind ?? "Assignment"}</small></span>
+              <span className={`status-chip status-${item.status}`}>{item.status.replaceAll("_", " ")}</span>
+              <ArrowUpRight size={14} className="assignment-open-icon" />
+            </Link>;
+          })}</div> : <div className="compact-empty"><strong>You&apos;re all caught up.</strong><span>New assignments will appear here.</span></div>}
         </article>
       </section>
 
