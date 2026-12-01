@@ -167,4 +167,55 @@ $$;
 REVOKE ALL ON FUNCTION public.start_assessment_with_details(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.start_assessment_with_details(uuid) TO authenticated;
 
+
+-- Return the upload context only to the learner who owns the submission.
+-- The API uses this RPC instead of relying on a separate RLS-protected
+-- assessment_submissions SELECT in the production project.
+CREATE OR REPLACE FUNCTION public.get_learner_submission_upload_context(
+  p_submission_id uuid
+)
+RETURNS TABLE (
+  submission_id uuid,
+  learner_id uuid,
+  learner_assignment_id uuid,
+  submission_status public.submission_status,
+  deadline_at timestamptz,
+  assessment_id uuid,
+  delivery_mode text
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+DECLARE
+  v_learner_id uuid;
+BEGIN
+  v_learner_id := public.current_learner_id();
+
+  IF v_learner_id IS NULL THEN
+    RAISE EXCEPTION 'Learner account not found';
+  END IF;
+
+  RETURN QUERY
+    SELECT
+      s.id,
+      s.learner_id,
+      s.learner_assignment_id,
+      s.status,
+      s.deadline_at,
+      la.assessment_id,
+      a.delivery_mode
+    FROM public.assessment_submissions s
+    JOIN public.learner_assignments la
+      ON la.id = s.learner_assignment_id
+    JOIN public.assessments a
+      ON a.id = la.assessment_id
+    WHERE s.id = p_submission_id
+      AND s.learner_id = v_learner_id;
+END;
+$;
+
+REVOKE ALL ON FUNCTION public.get_learner_submission_upload_context(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_learner_submission_upload_context(uuid) TO authenticated;
+
 COMMIT;
