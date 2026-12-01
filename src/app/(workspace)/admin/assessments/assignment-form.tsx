@@ -15,7 +15,7 @@ export function AssignmentForm({ assessments, learners, initialAssessmentId }: {
   const [selected, setSelected] = useState<string[]>([]);
   const filtered = useMemo(() => learners.filter((learner) => `${learner.learner_name} ${learner.learner_code} ${learner.grade}`.toLowerCase().includes(search.toLowerCase())), [learners, search]);
   const toggle = (id: string, checked: boolean) => setSelected((previous) => checked ? [...previous, id] : previous.filter((value) => value !== id));
-  const minimumDueAt = new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  const [minimumDueAt] = useState(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 16));
 
   return (
     <form action={action} id="assignment-form" className="surface-card assignment-form">
