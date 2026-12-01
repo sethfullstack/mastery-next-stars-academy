@@ -125,7 +125,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const { count, error } = await supabase
       .from("submission_files")
       .select("id", { count: "exact", head: true })
-      .eq("submission_id", submission.id)
+      .eq("submission_id", submission.submission_id)
       .eq("mime_type", "application/pdf");
 
     if (error) {
@@ -152,7 +152,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const { count, error } = await supabase
       .from("submission_files")
       .select("id", { count: "exact", head: true })
-      .eq("submission_id", submission.id);
+      .eq("submission_id", submission.submission_id);
 
     if (error) {
       return NextResponse.json({ error: "Could not verify your existing uploads." }, { status: 500 });
