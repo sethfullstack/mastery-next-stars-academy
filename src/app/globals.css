@@ -1917,3 +1917,30 @@ button:disabled { cursor: not-allowed; opacity: .7; }
   overflow-wrap: anywhere;
 }
 .question-response-files .text-link { white-space: nowrap; }
+
+
+/* Assessment creation links and evidence-based learner analysis */
+.assessment-mode-links { display: flex; justify-content: flex-end; margin-top: 14px; }
+.learner-recommendation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.learner-recommendation-card {
+  padding: 16px;
+  border: 1px solid #e5ebf0;
+  border-radius: 11px;
+  background: #fbfcfd;
+}
+.learner-recommendation-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.learner-recommendation-card > small { color: #82909e; font-size: 9px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; }
+.learner-recommendation-card h3 { margin: 5px 0 7px; color: #263b53; font-size: 14px; }
+.learner-recommendation-card > p { margin: 0; color: #5b6877; font-size: 11px; line-height: 1.65; }
+.learner-recommendation-action { display: grid; gap: 4px; margin-top: 13px; padding: 10px; border-radius: 8px; background: #eef5f8; }
+.learner-recommendation-action strong { color: #32566a; font-size: 10px; }
+.learner-recommendation-action span { color: #526276; font-size: 10px; line-height: 1.6; }
+.learner-recommendation-card time { display: block; margin-top: 11px; color: #8b97a3; font-size: 9px; }
+.recommendation-priority { padding: 4px 7px; border-radius: 999px; background: #f1f3f5; color: #687787; font-size: 9px; font-weight: 750; }
+.recommendation-priority.priority-1 { background: #fff0e8; color: #a24b2a; }
+.recommendation-priority.priority-2 { background: #fff7e3; color: #8e6b1d; }
+.recommendation-priority.priority-3 { background: #eef5f8; color: #38647d; }
+.assessment-mode-links .button { margin-left: auto; }
+@media (max-width: 650px) {
+  .learner-recommendation-grid { grid-template-columns: 1fr; }
+}
