@@ -104,6 +104,35 @@ function CompletionPanel({
   );
 }
 
+function AssessmentUnavailable({
+  eyebrow = "ASSESSMENT UNAVAILABLE",
+  title,
+  message,
+  backHref = "/learner/baseline",
+}: {
+  eyebrow?: string;
+  title: string;
+  message: string;
+  backHref?: string;
+}) {
+  return (
+    <div className="page-enter learner-page">
+      <Link className="back-link" href={backHref}>
+        <ArrowLeft size={15} /> Back to my learning
+      </Link>
+      <section className="surface-card waiting-card">
+        <span className="waiting-icon"><Clock3 size={25} /></span>
+        <p className="eyebrow">{eyebrow}</p>
+        <h2>{title}</h2>
+        <p>{message}</p>
+        <Link className="button button-secondary button-small" href="/learner">
+          Return to my learning
+        </Link>
+      </section>
+    </div>
+  );
+}
+
 export default async function LearnerAssessmentPage({
   params,
 }: {
@@ -124,33 +153,110 @@ export default async function LearnerAssessmentPage({
   if (learnerError || !learner) redirect("/login");
   if (!learner.onboarding_completed_at) redirect("/learner/onboarding");
 
-  // The assignment must belong to the signed-in learner.
-  const { data: assignmentData, error: assignmentError } = await supabase
+  // Links historically used both learner-assignment IDs and assessment IDs.
+  // Resolve either form, but always scope the lookup to the authenticated learner.
+  const assignmentSelection = `
+    id, assessment_id, learner_id, status, due_at,
+    assessments!inner(
+      id, title, description, instructions, subject, kind, status,
+      delivery_mode, paper_object_path, paper_original_filename,
+      duration_minutes, total_marks
+    )
+  `;
+
+  const byAssignmentId = await supabase
     .from("learner_assignments")
-    .select(`
-      id, assessment_id, learner_id, status, due_at,
-      assessments!inner(
-        id, title, description, instructions, subject, kind, status,
-        delivery_mode, paper_object_path, paper_original_filename,
-        duration_minutes, total_marks
-      )
-    `)
+    .select(assignmentSelection)
     .eq("id", assignmentId)
     .eq("learner_id", learner.id)
-    .single();
+    .maybeSingle();
 
-  if (assignmentError || !assignmentData || assignmentData.status === "cancelled") notFound();
+  let assignmentData = byAssignmentId.data;
+  let resolvedFromAssessmentId = false;
+  let assessmentIdLookupError: { message: string; code?: string } | null = null;
+
+  if (!assignmentData) {
+    const byAssessmentId = await supabase
+      .from("learner_assignments")
+      .select(assignmentSelection)
+      .eq("assessment_id", assignmentId)
+      .eq("learner_id", learner.id)
+      .maybeSingle();
+
+    assignmentData = byAssessmentId.data;
+    resolvedFromAssessmentId = Boolean(assignmentData);
+    assessmentIdLookupError = byAssessmentId.error
+      ? { message: byAssessmentId.error.message, code: byAssessmentId.error.code }
+      : null;
+  }
+
+  if (!assignmentData) {
+    console.error("Learner assessment link could not be resolved", {
+      urlId: assignmentId,
+      learnerId: learner.id,
+      assignmentLookupError: byAssignmentId.error
+        ? { message: byAssignmentId.error.message, code: byAssignmentId.error.code }
+        : null,
+      assessmentIdLookupError,
+    });
+
+    return (
+      <AssessmentUnavailable
+        title="We could not match this link to your assigned assessment."
+        message="The link may refer to an assessment rather than its learner assignment, or the assignment may no longer be available. Return to Baseline or My learning and open the assessment from your assignment list."
+      />
+    );
+  }
+
+  if (assignmentData.status === "cancelled") {
+    return (
+      <AssessmentUnavailable
+        title="This assessment is no longer assigned to you."
+        message="The academy has cancelled this assignment. Return to My learning to see your current work."
+      />
+    );
+  }
+
+  if (resolvedFromAssessmentId) {
+    console.info("Resolved learner assessment link using its assigned assessment ID", {
+      urlId: assignmentId,
+      learnerId: learner.id,
+      assignmentId: assignmentData.id,
+    });
+  }
 
   const assignment = assignmentData as unknown as AssignmentRecord;
   const relation = assignment.assessments;
   const assessment = Array.isArray(relation) ? relation[0] : relation;
-  if (!assessment || assessment.status !== "published") notFound();
+
+  if (!assessment) {
+    console.error("Learner assignment has no visible assessment relation", {
+      assignmentId: assignment.id,
+      assessmentId: assignment.assessment_id,
+      learnerId: learner.id,
+    });
+    return (
+      <AssessmentUnavailable
+        title="The assigned paper could not be loaded."
+        message="The assignment exists, but its assessment record is unavailable. Please ask the academy to check that the paper is still published."
+      />
+    );
+  }
+
+  if (assessment.status !== "published") {
+    return (
+      <AssessmentUnavailable
+        title="This assessment is not published."
+        message="The academy must publish the assessment before it can be opened. Your assignment has not been deleted."
+      />
+    );
+  }
 
   // A completed assignment is read-only. Opening it must not create another attempt.
   let submission: { id: string; status: string; deadline_at: string | null } | null = null;
 
   if (["submitted", "graded"].includes(assignment.status)) {
-    const { data: previous } = await supabase
+    const { data: previous, error: previousError } = await supabase
       .from("assessment_submissions")
       .select("id, status, deadline_at")
       .eq("learner_assignment_id", assignment.id)
@@ -158,7 +264,32 @@ export default async function LearnerAssessmentPage({
       .order("attempt_number", { ascending: false })
       .limit(1)
       .maybeSingle();
+
+    if (previousError) {
+      console.error("Could not load the learner's existing assessment submission", {
+        assignmentId: assignment.id,
+        learnerId: learner.id,
+        message: previousError.message,
+        code: previousError.code,
+      });
+      return (
+        <AssessmentUnavailable
+          title="Your previous submission could not be loaded."
+          message="Your assignment is already marked as submitted. No new attempt has been created. Please return to My learning or contact the academy."
+        />
+      );
+    }
+
     submission = previous;
+
+    if (!submission) {
+      return (
+        <AssessmentUnavailable
+          title="Your assignment is marked as submitted, but its submission record is missing."
+          message="MASTERY has not started another attempt. Please contact the academy so the existing submission can be checked."
+        />
+      );
+    }
   }
 
   if (!submission) {
@@ -189,7 +320,21 @@ export default async function LearnerAssessmentPage({
       .eq("learner_id", learner.id)
       .single();
 
-    if (submissionError || !activeSubmission) notFound();
+    if (submissionError || !activeSubmission) {
+      console.error("Assessment attempt was created but could not be loaded", {
+        assignmentId: assignment.id,
+        learnerId: learner.id,
+        submissionId: startedId,
+        message: submissionError?.message ?? "No submission row returned",
+        code: submissionError?.code ?? null,
+      });
+      return (
+        <AssessmentUnavailable
+          title="Your assessment attempt could not be loaded."
+          message="The assignment was found, but MASTERY could not retrieve the newly created attempt. Your account and assignment are unchanged. Please refresh once, then contact the academy if this message remains."
+        />
+      );
+    }
     submission = activeSubmission;
   }
 
@@ -225,7 +370,19 @@ export default async function LearnerAssessmentPage({
   const existingFiles = existingFileRows ?? [];
 
   if (assessment.delivery_mode === "pdf") {
-    if (!assessment.paper_object_path) notFound();
+    if (!assessment.paper_object_path) {
+      console.error("Published PDF assessment is missing its paper object path", {
+        assessmentId: assessment.id,
+        assignmentId: assignment.id,
+      });
+      return (
+        <AssessmentUnavailable
+          eyebrow="QUESTION PAPER MISSING"
+          title="The original PDF paper is not attached to this assessment."
+          message="Your assignment is still recorded. The academy needs to reattach the original PDF before you can open and submit this paper."
+        />
+      );
+    }
 
     let paperUrl: string | null = null;
     try {
