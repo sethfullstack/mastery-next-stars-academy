@@ -7,6 +7,16 @@ export const runtime = "nodejs";
 
 type RouteContext = { params: Promise<{ submissionId: string }> };
 
+type SubmissionUploadContext = {
+  submission_id: string;
+  learner_id: string;
+  learner_assignment_id: string;
+  submission_status: string;
+  deadline_at: string | null;
+  assessment_id: string;
+  delivery_mode: string;
+};
+
 const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED_TYPES = new Set([
@@ -79,59 +89,43 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ error: "Invalid question reference." }, { status: 400 });
   }
 
-  const { data: learner } = await supabase
-    .from("learners")
-    .select("id")
-    .eq("auth_user_id", user.id)
-    .single();
+  // Resolve ownership and the linked assessment in one learner-verified
+  // SECURITY DEFINER RPC. This avoids a follow-up submission SELECT being
+  // blocked by inconsistent RLS policies in the deployed database.
+  const { data: contextRows, error: contextError } = await supabase.rpc(
+    "get_learner_submission_upload_context",
+    { p_submission_id: submissionId }
+  );
 
-  if (!learner) {
-    return NextResponse.json({ error: "Learner record not found." }, { status: 403 });
+  const submission = Array.isArray(contextRows)
+    ? contextRows[0] as SubmissionUploadContext | undefined
+    : undefined;
+
+  if (contextError) {
+    console.error("Could not resolve learner submission upload context:", {
+      submissionId,
+      message: contextError.message,
+      code: contextError.code,
+    });
+    return NextResponse.json({ error: "Your assessment could not be verified for upload." }, { status: 500 });
   }
 
-  const { data: submission } = await supabase
-    .from("assessment_submissions")
-    .select("id, learner_id, status, learner_assignment_id, deadline_at")
-    .eq("id", submissionId)
-    .eq("learner_id", learner.id)
-    .single();
-
-  if (!submission || submission.status !== "in_progress") {
+  if (!submission || submission.submission_status !== "in_progress") {
     return NextResponse.json({ error: "This submission is not open for uploads." }, { status: 403 });
   }
+
   if (submission.deadline_at && new Date(submission.deadline_at).getTime() < Date.now()) {
     return NextResponse.json({ error: "The assessment deadline has passed." }, { status: 403 });
   }
 
-  const { data: assignment } = await supabase
-    .from("learner_assignments")
-    .select("assessment_id")
-    .eq("id", submission.learner_assignment_id)
-    .eq("learner_id", learner.id)
-    .single();
-
-  if (!assignment) {
-    return NextResponse.json({ error: "The assignment could not be found." }, { status: 404 });
-  }
-
-  const { data: assessment } = await supabase
-    .from("assessments")
-    .select("delivery_mode")
-    .eq("id", assignment.assessment_id)
-    .single();
-
-  if (!assessment) {
-    return NextResponse.json({ error: "The assessment could not be found." }, { status: 404 });
-  }
-
-  if (assessment.delivery_mode === "pdf") {
+  if (submission.delivery_mode === "pdf") {
     if (questionId || detectedMimeType !== "application/pdf") {
       return NextResponse.json({ error: "Upload one PDF answer script for this paper." }, { status: 415 });
     }
     const { count, error } = await supabase
       .from("submission_files")
       .select("id", { count: "exact", head: true })
-      .eq("submission_id", submission.id)
+      .eq("submission_id", submission.submission_id)
       .eq("mime_type", "application/pdf");
 
     if (error) {
@@ -148,7 +142,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       .from("assessment_questions")
       .select("id, kind")
       .eq("id", questionId)
-      .eq("assessment_id", assignment.assessment_id)
+      .eq("assessment_id", submission.assessment_id)
       .single();
 
     if (!question) {
@@ -158,7 +152,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const { count, error } = await supabase
       .from("submission_files")
       .select("id", { count: "exact", head: true })
-      .eq("submission_id", submission.id);
+      .eq("submission_id", submission.submission_id);
 
     if (error) {
       return NextResponse.json({ error: "Could not verify your existing uploads." }, { status: 500 });
@@ -174,7 +168,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     .slice(-100) || "answers-file";
 
   const folder = questionId ?? "answer";
-  const objectPath = `${learner.id}/${submission.id}/${folder}/${randomUUID()}-${safeName}`;
+  const objectPath = `${submission.learner_id}/${submission.submission_id}/${folder}/${randomUUID()}-${safeName}`;
 
   const { error: uploadError } = await supabase.storage
     .from("learner-submissions")
@@ -192,8 +186,8 @@ export async function POST(request: NextRequest, context: RouteContext) {
   const { data: record, error: recordError } = await supabase
     .from("submission_files")
     .insert({
-      submission_id: submission.id,
-      learner_id: learner.id,
+      submission_id: submission.submission_id,
+      learner_id: submission.learner_id,
       question_id: questionId,
       bucket_id: "learner-submissions",
       object_path: objectPath,

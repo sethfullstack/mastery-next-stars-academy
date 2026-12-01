@@ -293,11 +293,35 @@ export default async function LearnerAssessmentPage({
   }
 
   if (!submission) {
-    const { data: startedId, error: startError } = await supabase.rpc("start_assessment", {
-      p_learner_assignment_id: assignment.id,
-    });
+    // The database creates/resumes the attempt and returns its exact row in
+    // one SECURITY DEFINER RPC. Do not perform a second table SELECT here:
+    // production RLS previously allowed the start but hid that readback.
+    const { data: startedRows, error: startError } = await supabase.rpc(
+      "start_assessment_with_details",
+      { p_learner_assignment_id: assignment.id }
+    );
 
-    if (startError || typeof startedId !== "string") {
+    const startedAttempt = Array.isArray(startedRows)
+      ? startedRows[0] as {
+          submission_id: string;
+          submission_status: string;
+          deadline_at: string | null;
+        } | undefined
+      : undefined;
+
+    if (
+      startError ||
+      !startedAttempt ||
+      typeof startedAttempt.submission_id !== "string" ||
+      typeof startedAttempt.submission_status !== "string"
+    ) {
+      console.error("Assessment start RPC did not return an attempt row", {
+        assignmentId: assignment.id,
+        learnerId: learner.id,
+        message: startError?.message ?? "No submission row returned from start_assessment_with_details",
+        code: startError?.code ?? null,
+      });
+
       return (
         <div className="page-enter learner-page">
           <Link className="back-link" href={assessment.kind === "baseline" ? "/learner/baseline" : "/learner"}>
@@ -306,74 +330,18 @@ export default async function LearnerAssessmentPage({
           <section className="surface-card waiting-card">
             <span className="waiting-icon"><Clock3 size={25} /></span>
             <p className="eyebrow">ASSESSMENT NOT AVAILABLE</p>
-            <h2>We could not open this assessment attempt.</h2>
-            <p>{startError?.message ?? "The assessment may not be open yet, or the allowed attempts may have been used."}</p>
+            <h2>We could not start this assessment.</h2>
+            <p>{startError?.message ?? "The database did not return the assessment attempt. Please contact the academy."}</p>
           </section>
         </div>
       );
     }
 
-    // First read the row with the learner's session and normal RLS policies.
-    const learnerRead = await supabase
-      .from("assessment_submissions")
-      .select("id, status, deadline_at")
-      .eq("id", startedId)
-      .eq("learner_id", learner.id)
-      .eq("learner_assignment_id", assignment.id)
-      .maybeSingle();
-
-    let activeSubmission = learnerRead.data;
-
-    // The start RPC is SECURITY DEFINER and can create/resume the attempt even
-    // when a production project's RLS policy cache/configuration prevents the
-    // follow-up learner SELECT. Fall back to a server-only read constrained by
-    // the exact RPC-returned ID, learner ID and assignment ID. No other
-    // submission can be returned by this query.
-    if (!activeSubmission) {
-      console.error("Learner session could not read the started submission; trying exact-owner server fallback", {
-        assignmentId: assignment.id,
-        learnerId: learner.id,
-        submissionId: startedId,
-        message: learnerRead.error?.message ?? "No row visible under learner RLS",
-        code: learnerRead.error?.code ?? null,
-      });
-
-      try {
-        const admin = createAdminClient();
-        const { data: privilegedSubmission, error: privilegedReadError } = await admin
-          .from("assessment_submissions")
-          .select("id, status, deadline_at")
-          .eq("id", startedId)
-          .eq("learner_id", learner.id)
-          .eq("learner_assignment_id", assignment.id)
-          .maybeSingle();
-
-        if (privilegedReadError) {
-          console.error("Exact-owner server fallback could not read the assessment attempt", {
-            assignmentId: assignment.id,
-            learnerId: learner.id,
-            submissionId: startedId,
-            message: privilegedReadError.message,
-            code: privilegedReadError.code,
-          });
-        } else {
-          activeSubmission = privilegedSubmission;
-        }
-      } catch (fallbackError) {
-        console.error("Exact-owner server fallback is not configured", fallbackError);
-      }
-    }
-
-    if (!activeSubmission) {
-      return (
-        <AssessmentUnavailable
-          title="Your assessment attempt was created but could not be opened."
-          message="MASTERY has recorded the start request, but its server could not read the matching attempt. No second attempt has been created. Please contact the academy and quote the assessment link so the stored attempt can be recovered."
-        />
-      );
-    }
-
-    submission = activeSubmission;
+    submission = {
+      id: startedAttempt.submission_id,
+      status: startedAttempt.submission_status,
+      deadline_at: startedAttempt.deadline_at ?? null,
+    };
   }
 
   if (submission.status !== "in_progress") {
