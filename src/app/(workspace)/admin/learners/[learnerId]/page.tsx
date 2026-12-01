@@ -174,7 +174,7 @@ export default async function AdminLearnerProfilePage({
                     <td>{attempt.result ? `${attempt.result.raw_score}/${attempt.result.max_score} (${Math.round((Number(attempt.result.raw_score) / Math.max(1, Number(attempt.result.max_score))) * 100)}%)` : "—"}</td>
                     <td>{attempt.result?.curved_score === null || !attempt.result ? "—" : `${attempt.result.curved_score}/${attempt.result.max_score}`}</td>
                     <td>
-                      {attempt.deliveryMode === "pdf" && ["submitted", "graded", "returned"].includes(attempt.status) ? <Link className="text-link" href={`/admin/marking/${attempt.id}`}>Review submission <ArrowUpRight size={13} /></Link> : null}
+                      {["submitted", "graded", "returned"].includes(attempt.status) ? <Link className="text-link" href={`/admin/marking/${attempt.id}`}>Review submission <ArrowUpRight size={13} /></Link> : null}
                       {attempt.result?.feedback ? <details className="learner-feedback"><summary>Read feedback</summary><p>{attempt.result.feedback}</p></details> : null}
                       {attempt.result?.released_at ? <small className="learner-release-date">Released {new Date(attempt.result.released_at).toLocaleDateString("en-ZA")}</small> : attempt.result ? <small className="learner-release-date">Staff draft · not released</small> : null}
                     </td>
