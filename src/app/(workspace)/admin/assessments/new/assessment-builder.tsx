@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, CirclePlus, FileQuestion, Minus, Plus, Save, Trash2 } from "lucide-react";
-import { createAssessment, type BuilderState } from "./actions";
+import { createQuestionAssessment, type QuestionAssessmentState } from "./actions";
 
 type QuestionKind = "single_choice" | "multiple_choice" | "ordering" | "short_answer" | "long_answer" | "file_upload";
 type AssessmentTopic = { id: string; name: string; subjectName: string };
@@ -21,11 +21,11 @@ type QuestionDraft = {
 };
 
 const initialQuestion = (): QuestionDraft => ({ id: crypto.randomUUID(), topicId: "", kind: "single_choice", prompt: "", marks: 1, options: ["", "", "", ""], correctIndexes: [0], expectedAnswer: "", explanation: "", rubric: "" });
-const initialState: BuilderState = {};
+const initialState: QuestionAssessmentState = {};
 
 export function AssessmentBuilder({ topics }: { topics: AssessmentTopic[] }) {
   const [questions, setQuestions] = useState<QuestionDraft[]>([initialQuestion()]);
-  const [state, action, pending] = useActionState(createAssessment, initialState);
+  const [state, action, pending] = useActionState(createQuestionAssessment, initialState);
 
   const updateQuestion = (id: string, patch: Partial<QuestionDraft>) => setQuestions((previous) => previous.map((item) => item.id === id ? { ...item, ...patch } : item));
   const addQuestion = () => setQuestions((previous) => [...previous, initialQuestion()]);
@@ -34,9 +34,36 @@ export function AssessmentBuilder({ topics }: { topics: AssessmentTopic[] }) {
 
   return (
     <form action={action} className="builder-layout" onSubmit={(event) => {
-      const invalid = questions.some((question) => !question.prompt.trim() || (["single_choice", "multiple_choice", "ordering"].includes(question.kind) && question.options.filter((option) => option.trim()).length < 2));
-      if (invalid) { event.preventDefault(); window.alert("Every question needs a prompt. Choice and ordering questions need at least two options."); return; }
-      const payload = questions.map(({ id: _id, ...item }) => ({ ...item, marks: Number(item.marks), options: item.options.filter((option) => option.trim()) }));
+      const invalid = questions.some((question) => {
+        if (!question.prompt.trim()) return true;
+        if (["single_choice", "multiple_choice", "ordering"].includes(question.kind)) {
+          const validOptions = question.options.filter((option) => option.trim()).length;
+          if (validOptions < 2) return true;
+        }
+        if (question.kind === "single_choice" && question.correctIndexes.length !== 1) return true;
+        if (question.kind === "multiple_choice" && question.correctIndexes.length < 1) return true;
+        return false;
+      });
+      if (invalid) { event.preventDefault(); window.alert("Every question needs a prompt. Add at least two options to choice questions and select the correct answer(s)."); return; }
+      const payload = questions.map((item) => {
+        const optionPairs = item.options
+          .map((option, originalIndex) => ({ option: option.trim(), originalIndex }))
+          .filter((pair) => pair.option.length > 0);
+        const newIndexByOriginal = new Map(optionPairs.map((pair, index) => [pair.originalIndex, index]));
+        return {
+          topicId: item.topicId,
+          kind: item.kind,
+          prompt: item.prompt,
+          marks: Number(item.marks),
+          options: optionPairs.map((pair) => pair.option),
+          correctIndexes: item.correctIndexes
+            .filter((originalIndex) => newIndexByOriginal.has(originalIndex))
+            .map((originalIndex) => newIndexByOriginal.get(originalIndex)!),
+          expectedAnswer: item.expectedAnswer,
+          explanation: item.explanation,
+          rubric: item.rubric,
+        };
+      });
       const hidden = document.getElementById("questionsJson") as HTMLInputElement | null;
       if (hidden) hidden.value = JSON.stringify(payload);
     }}>
