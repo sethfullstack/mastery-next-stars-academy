@@ -22,6 +22,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 
+import { uploadLearnerSubmissionFile } from "@/lib/media/learner-upload";
 import { submitAssessment } from "./actions";
 
 export type LearnerSubmissionFile = {
@@ -43,11 +44,6 @@ type Props = {
   submissionId: string;
   suggestedDurationMinutes: number | null;
   existingFiles: LearnerSubmissionFile[];
-};
-
-type UploadResponse = {
-  file?: LearnerSubmissionFile;
-  error?: string;
 };
 
 type ProcessedImage = {
@@ -321,32 +317,14 @@ export function PdfAssessmentRunner(props: Props) {
       throw new Error("The selected file is not a valid PDF.");
     }
 
-    const body = new FormData();
+    const uploaded = await uploadLearnerSubmissionFile({
+      submissionId: props.submissionId,
+      file,
+      questionId: null,
+    });
 
-    body.append("file", file);
-
-    const response = await fetch(
-      `/api/submissions/${props.submissionId}/files`,
-      {
-        method: "POST",
-        body,
-      }
-    );
-
-    const payload = (await response.json().catch(() => null)) as UploadResponse | null;
-
-    if (!response.ok || !payload?.file) {
-      throw new Error(
-        payload?.error ?? "The PDF could not be uploaded. Please try again."
-      );
-    }
-
-    setFiles((previous) => [
-      ...previous,
-      payload.file!,
-    ]);
-
-    return payload.file;
+    setFiles((previous) => [...previous, uploaded]);
+    return uploaded;
   }
 
   /**
