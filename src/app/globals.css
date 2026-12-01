@@ -1250,3 +1250,122 @@ button:disabled { cursor: not-allowed; opacity: .7; }
     margin-left: 44px;
   }
 }
+
+/* =========================================
+   MASTERY — AUTOMATIC IMAGE TO PDF
+   NEXT STARS ACADEMY
+========================================= */
+
+.answer-upload-option {
+  margin-top: 18px;
+}
+
+.answer-upload-option-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+  color: #001f54;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.answer-upload-option-heading svg {
+  color: #0e79b2;
+}
+
+.image-to-pdf-option {
+  padding-top: 16px;
+  border-top: 1px solid #e9ecef;
+}
+
+.image-upload-zone {
+  border-color: #c9dce8;
+  background:
+    linear-gradient(145deg, #f5fafc 0%, #ffffff 100%);
+}
+
+.image-upload-zone > svg {
+  color: #0e79b2;
+}
+
+.image-upload-zone strong {
+  color: #001f54;
+}
+
+.image-to-pdf-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 10px 0 0;
+  color: #687889;
+  font-size: 9px;
+  line-height: 1.65;
+}
+
+.image-to-pdf-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: #18745b;
+}
+
+.pdf-conversion-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #dbe8ef;
+  border-radius: 8px;
+  color: #315d78;
+  background: #f3f8fb;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.conversion-spinner {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border: 2px solid #d1e1e9;
+  border-top-color: #0e79b2;
+  border-radius: 50%;
+  animation: mastery-conversion-spin .8s linear infinite;
+}
+
+@keyframes mastery-conversion-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.pdf-answer-dropzone.is-disabled {
+  opacity: .55;
+  pointer-events: none;
+}
+
+.pdf-uploaded-files {
+  animation: mastery-upload-appear .25s ease both;
+}
+
+@keyframes mastery-upload-appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .answer-upload-option-heading {
+    font-size: 10px;
+  }
+
+  .pdf-conversion-progress {
+    align-items: flex-start;
+  }
+}

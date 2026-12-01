@@ -10,8 +10,21 @@ export type AssignState = {
   success?: string;
 };
 
-const UUID_PATTERN =
+const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function parseDueDate(value: string): Date | null {
+  if (!value) return null;
+
+  // datetime-local has no timezone. Academy time is Johannesburg.
+  const normalized = value.length === 16
+    ? `${value}:00`
+    : value;
+
+  const date = new Date(`${normalized}+02:00`);
+
+  return Number.isFinite(date.getTime()) ? date : null;
+}
 
 export async function assignAssessment(
   _previous: AssignState,
@@ -36,14 +49,14 @@ export async function assignAssessment(
     formData.get("dueAt") ?? ""
   ).trim();
 
-  if (!UUID_PATTERN.test(assessmentId)) {
-    return { error: "Please select a valid assessment." };
+  if (!UUID_REGEX.test(assessmentId)) {
+    return { error: "Select a valid assessment." };
   }
 
   if (
-    !learnerIds.length ||
+    learnerIds.length === 0 ||
     learnerIds.length > 250 ||
-    learnerIds.some((id) => !UUID_PATTERN.test(id))
+    learnerIds.some((id) => !UUID_REGEX.test(id))
   ) {
     return { error: "Select at least one valid learner." };
   }
@@ -51,23 +64,20 @@ export async function assignAssessment(
   let dueAt: string | null = null;
 
   if (dueAtText) {
-    const date = new Date(`${dueAtText}:00+02:00`);
+    const parsedDate = parseDueDate(dueAtText);
 
-    if (
-      !Number.isFinite(date.getTime()) ||
-      date.getTime() <= Date.now()
-    ) {
+    if (!parsedDate || parsedDate.getTime() <= Date.now()) {
       return {
         error: "The assignment deadline must be in the future.",
       };
     }
 
-    dueAt = date.toISOString();
+    dueAt = parsedDate.toISOString();
   }
 
   const supabase = await createClient();
 
-  // Verify that the assessment exists and is publishable.
+  // 1. Verify the assessment.
   const { data: assessment, error: assessmentError } =
     await supabase
       .from("assessments")
@@ -75,53 +85,49 @@ export async function assignAssessment(
         id,
         title,
         status,
-        kind,
-        subject,
         grade,
+        kind,
         delivery_mode,
         paper_object_path
       `)
       .eq("id", assessmentId)
       .single();
 
+  if (assessmentError || !assessment) {
+    console.error("Assignment assessment lookup:", assessmentError);
+    return { error: "Assessment not found or inaccessible." };
+  }
+
   if (
-    assessmentError ||
-    !assessment ||
     assessment.status !== "published" ||
     assessment.delivery_mode !== "pdf" ||
     !assessment.paper_object_path
   ) {
     return {
-      error:
-        "Only published assessments with an uploaded PDF paper can be assigned.",
+      error: "Only published PDF assessments can be assigned.",
     };
   }
 
-  // Retrieve active learner accounts.
+  // 2. Retrieve active learner accounts.
   const { data: learners, error: learnerError } =
     await supabase
       .from("learners")
-      .select(`
-        id,
-        learner_name,
-        learner_code,
-        grade
-      `)
+      .select("id, learner_name, learner_code, grade")
       .in("id", learnerIds)
       .eq("account_status", "active");
 
-  if (
-    learnerError ||
-    !learners ||
-    learners.length !== learnerIds.length
-  ) {
+  if (learnerError || !learners) {
+    console.error("Assignment learner lookup:", learnerError);
+    return { error: "Could not retrieve the selected learners." };
+  }
+
+  if (learners.length !== learnerIds.length) {
     return {
-      error:
-        "One or more selected learner accounts are unavailable.",
+      error: "Some selected learners are inactive or unavailable.",
     };
   }
 
-  // Prevent assigning a grade-specific paper to the wrong grade.
+  // 3. Validate assessment grade.
   if (
     assessment.grade !== null &&
     learners.some(
@@ -129,36 +135,66 @@ export async function assignAssessment(
     )
   ) {
     return {
-      error:
-        `This assessment is for Grade ${assessment.grade}. Select learners in that grade.`,
+      error: `This paper is intended for Grade ${assessment.grade}.`,
     };
   }
 
-  const assignments = learners.map((learner) => ({
+  // 4. Identify existing assignments.
+  const { data: existing, error: existingError } =
+    await supabase
+      .from("learner_assignments")
+      .select("learner_id")
+      .eq("assessment_id", assessment.id)
+      .in("learner_id", learnerIds);
+
+  if (existingError) {
+    console.error("Existing assignment lookup:", existingError);
+    return {
+      error: "Could not check existing learner assignments.",
+    };
+  }
+
+  const existingIds = new Set(
+    (existing ?? []).map((item) => item.learner_id)
+  );
+
+  const newLearners = learners.filter(
+    (learner) => !existingIds.has(learner.id)
+  );
+
+  if (newLearners.length === 0) {
+    return {
+      error: "All selected learners already have this assessment.",
+    };
+  }
+
+  // 5. Insert only new learner assignments.
+  const rows = newLearners.map((learner) => ({
     assessment_id: assessment.id,
     learner_id: learner.id,
     assigned_by: user.id,
-    assigned_at: new Date().toISOString(),
     due_at: dueAt,
     required: true,
-    status: "assigned" as const,
+    status: "assigned",
   }));
 
   const { error: insertError } = await supabase
     .from("learner_assignments")
-    .upsert(assignments, {
+    .upsert(rows, {
       onConflict: "assessment_id,learner_id",
       ignoreDuplicates: true,
     });
 
   if (insertError) {
-    console.error(
-      "MASTERY assignment creation failed:",
-      insertError
-    );
+    console.error("MASTERY assignment insertion failed:", {
+      code: insertError.code,
+      message: insertError.message,
+      details: insertError.details,
+      hint: insertError.hint,
+    });
 
     return {
-      error: "The learner assignments could not be saved.",
+      error: `Assignment failed: ${insertError.message}`,
     };
   }
 
@@ -166,8 +202,13 @@ export async function assignAssessment(
   revalidatePath("/admin/marking");
   revalidatePath("/learner");
 
+  const alreadyAssigned = learners.length - newLearners.length;
+
   return {
     success:
-      `"${assessment.title}" assigned to ${learners.length} learner${learners.length === 1 ? "" : "s"}.`,
+      `${assessment.title} assigned to ${newLearners.length} learner(s). ` +
+      (alreadyAssigned
+        ? `${alreadyAssigned} learner(s) already had the assignment.`
+        : ""),
   };
 }
