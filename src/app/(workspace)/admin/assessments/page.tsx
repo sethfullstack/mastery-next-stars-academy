@@ -9,8 +9,11 @@ import { AssignmentForm } from "./assignment-form";
 
 export const metadata: Metadata = { title: "Assessments" };
 
-export default async function AssessmentsPage() {
+export default async function AssessmentsPage({ searchParams }: { searchParams: Promise<{ assessment?: string }> }) {
   await requireRole(["admin", "educator"]);
+
+  const params = await searchParams;
+  const requestedAssessmentId = params.assessment && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.assessment) ? params.assessment : undefined;
 
   const supabase = await createClient();
 
@@ -103,9 +106,9 @@ export default async function AssessmentsPage() {
                 {assessments.map((item) => (
                   <tr key={item.id}>
                     <td>
-                      <span className="table-primary">
+                      <Link className="table-primary learner-directory-link" href={`/admin/assessments?assessment=${item.id}#assignment-form`}>
                         {item.title}
-                      </span>
+                      </Link>
                       <small>
                         {new Date(item.created_at).toLocaleDateString("en-ZA")}
                       </small>
@@ -174,6 +177,7 @@ export default async function AssessmentsPage() {
       <AssignmentForm
         assessments={published ?? []}
         learners={learners ?? []}
+        initialAssessmentId={published?.some((item) => item.id === requestedAssessmentId) ? requestedAssessmentId : undefined}
       />
 
     </div>
