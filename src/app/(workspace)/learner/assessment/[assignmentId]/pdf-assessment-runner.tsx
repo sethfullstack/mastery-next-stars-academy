@@ -286,18 +286,18 @@ export function PdfAssessmentRunner(props: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const [remainingSeconds, setRemainingSeconds] =
-    useState<number | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(() =>
+    props.deadlineAt
+      ? Math.max(0, Math.floor((new Date(props.deadlineAt).getTime() - Date.now()) / 1000))
+      : null
+  );
 
   const [busySubmit, startTransition] = useTransition();
 
   const locked = busyUpload || converting || busySubmit;
 
   useEffect(() => {
-    if (!props.deadlineAt) {
-      setRemainingSeconds(null);
-      return;
-    }
+    if (!props.deadlineAt) return;
 
     const updateTimer = () => {
       const seconds = Math.max(
@@ -312,8 +312,6 @@ export function PdfAssessmentRunner(props: Props) {
 
       setRemainingSeconds(seconds);
     };
-
-    updateTimer();
 
     const timer = window.setInterval(updateTimer, 1000);
 
