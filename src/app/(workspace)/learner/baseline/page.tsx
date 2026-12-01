@@ -64,9 +64,7 @@ export default async function BaselinePage() {
     const assessment = Array.isArray(relation) ? relation[0] : relation;
     if (
       !assessment ||
-      assessment.status !== "published" ||
-      assessment.delivery_mode !== "pdf" ||
-      !assessment.paper_object_path
+      assessment.status !== "published"
     ) return [];
     return [{ assignment, assessment }];
   });
@@ -117,10 +115,10 @@ export default async function BaselinePage() {
             <p>
               {baseline.length === 1
                 ? baseline[0].assessment.description ?? "Your initial academic baseline."
-                : "Your assigned baseline papers are ready. Open the paper centre to view each PDF."}
+                : "Your assigned baseline papers are ready. Open the assessment to complete and submit your work."}
             </p>
             <div className="assignment-meta">
-              <span><FileText size={13} /> {baseline.length} PDF paper{baseline.length === 1 ? "" : "s"}</span>
+              <span><FileText size={13} /> {baseline.length} assessment{baseline.length === 1 ? "" : "s"}</span>
               {baseline.length === 1 && baseline[0].assessment.subject ? (
                 <span>{baseline[0].assessment.subject}</span>
               ) : null}
@@ -152,8 +150,8 @@ export default async function BaselinePage() {
           <div className="panel-heading">
             <div>
               <p className="eyebrow">ASSIGNED BY THE ACADEMY</p>
-              <h2>Other assigned papers</h2>
-              <p className="muted">These papers are available in your learner workspace too.</p>
+              <h2>Other assigned assessments</h2>
+              <p className="muted">These assignments are available in your learner workspace too.</p>
             </div>
             <span className="panel-icon"><BookOpen size={18} /></span>
           </div>
