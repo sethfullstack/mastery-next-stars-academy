@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { CheckCircle2, Save } from "lucide-react";
+import { CheckCircle2, FileText, Save } from "lucide-react";
 import { gradeSubmission, type MarkingState } from "../actions";
 
 type MarkingQuestion = { id: string; position: number; prompt: string; marks: number; awardedMarks: number | null; feedback: string | null; answerText: string; files: { id: string; original_filename: string; url: string | null; mime_type: string }[] };
