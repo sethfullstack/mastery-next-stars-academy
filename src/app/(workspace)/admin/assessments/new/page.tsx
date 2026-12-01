@@ -1,7 +1,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, FileUp } from "lucide-react";
+import { ArrowLeft, FileUp, ListChecks } from "lucide-react";
 
 import { requireRole } from "@/lib/auth/guards";
 import { PdfAssessmentForm } from "./pdf-assessment-form";
@@ -32,6 +32,11 @@ export default async function NewAssessmentPage() {
           as PDFs. Learners download the paper, complete their
           workings and upload their answers.
         </p>
+        <div className="assessment-mode-links">
+          <Link className="button button-secondary button-small" href="/admin/assessments/new/questions">
+            <ListChecks size={15} /> Build online assessment instead
+          </Link>
+        </div>
       </div>
 
       <div className="builder-intro">
