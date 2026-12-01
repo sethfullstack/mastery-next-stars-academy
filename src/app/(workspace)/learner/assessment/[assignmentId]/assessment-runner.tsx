@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { AlertCircle, ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Clock3, FileUp, Save, Send } from "lucide-react";
+import { uploadLearnerSubmissionFile } from "@/lib/media/learner-upload";
 import { saveAssessmentAnswer, submitAssessment } from "./actions";
 
 type Option = { id: string; option_text: string; position: number };
@@ -110,13 +111,12 @@ export function AssessmentRunner({
     setUploadingQuestion(questionId);
     setSaveError(null);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("questionId", questionId);
-      const response = await fetch(`/api/submissions/${submissionId}/files`, { method: "POST", body: formData });
-      const payload = await response.json() as { file?: SavedFile; error?: string };
-      if (!response.ok || !payload.file) throw new Error(payload.error || "Upload failed.");
-      setFiles((previous) => [...previous, payload.file!]);
+      const uploaded = await uploadLearnerSubmissionFile({
+        submissionId,
+        file,
+        questionId,
+      });
+      setFiles((previous) => [...previous, uploaded]);
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : "The file could not be uploaded.");
     } finally {
